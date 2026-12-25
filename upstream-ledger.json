@@ -1,0 +1,16 @@
+{
+ "upstreams": {
+  "whatwg": {
+   "since": "12e5ae955f719d0cbb597547af9e1c68b28db923",
+   "pin_checked": "12e5ae955f719d0cbb597547af9e1c68b28db923",
+   "commits": [],
+   "at_pin": []
+  },
+  "wpt": {
+   "since": "078ddfbdf50e1444e3de9f3f47de93bee84e28c0",
+   "pin_checked": "078ddfbdf50e1444e3de9f3f47de93bee84e28c0",
+   "commits": [],
+   "at_pin": []
+  }
+ }
+}

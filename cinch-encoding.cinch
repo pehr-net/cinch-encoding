@@ -42,19 +42,19 @@ answer label b max-out f out cap = case for-label label (len-i64 label) of
     Ok done -> lent-out done (lent-at out) cap
 
 decode: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
-decode label label-len input len max-out out cap = answer (lent-bytes label label-len) (lent-bytes input len) max-out read-text out cap
+decode label-name label-len input len max-out out cap = answer (lent-bytes label-name label-len) (lent-bytes input len) max-out read-text out cap
 
 decode-strict: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
-decode-strict label label-len input len max-out out cap = answer (lent-bytes label label-len) (lent-bytes input len) max-out read-strict out cap
+decode-strict label-name label-len input len max-out out cap = answer (lent-bytes label-name label-len) (lent-bytes input len) max-out read-strict out cap
 
 encode: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
-encode label label-len text len max-out out cap = answer (lent-bytes label label-len) (lent-bytes text len) max-out write-text out cap
+encode label-name label-len text len max-out out cap = answer (lent-bytes label-name label-len) (lent-bytes text len) max-out write-text out cap
 
 encode-strict: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
-encode-strict label label-len text len max-out out cap = answer (lent-bytes label label-len) (lent-bytes text len) max-out write-strict out cap
+encode-strict label-name label-len text len max-out out cap = answer (lent-bytes label-name label-len) (lent-bytes text len) max-out write-strict out cap
 
 encoding-name: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
-encoding-name label label-len out cap = case for-label (lent-bytes label label-len) label-len of
+encoding-name label-name label-len out cap = case for-label (lent-bytes label-name label-len) label-len of
   None -> -1
   Some e -> lent-out (to-bytes (name e)) (lent-at out) cap
 

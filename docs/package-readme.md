@@ -9,19 +9,19 @@ Reads and writes text in the character encodings of the web, by the
 ```python
 import cinch_encoding as enc
 
-enc.decode(b"windows-1252", b"caf\xe9", -1)          # b'caf\xc3\xa9', UTF-8 bytes
-enc.encode(b"koi8-r", "Привет €".encode(), -1)       # the euro sign becomes &#8364;
-enc.encoding_name(b"latin1")                         # b'windows-1252'
+enc.decode("windows-1252", b"caf\xe9", -1)          # b'caf\xc3\xa9', UTF-8 bytes
+enc.encode("koi8-r", "Привет €", -1)                # the euro sign becomes &#8364;
+enc.encoding_name("latin1")                          # b'windows-1252'
 ```
 
-- `decode(label, input, max_out)`: bytes to UTF-8, as a browser does it. A byte order mark overrides the
+- `decode(label_name, input, max_out)`: bytes to UTF-8, as a browser does it. A byte order mark overrides the
   label, and malformed bytes become U+FFFD.
-- `decode_strict(label, input, max_out)`: malformed bytes are refused, and only the encoding's own mark is
+- `decode_strict(label_name, input, max_out)`: malformed bytes are refused, and only the encoding's own mark is
   dropped.
-- `encode(label, text, max_out)`: UTF-8 to the encoding, with an HTML character reference for a character it
+- `encode(label_name, text, max_out)`: UTF-8 to the encoding, with an HTML character reference for a character it
   lacks. `encode_strict` refuses instead. For UTF-16 and `replacement` both write UTF-8, as the
   standard has it.
-- `encoding_name(label)`: the standard's name for a label.
+- `encoding_name(label_name)`: the standard's name for a label.
 - `utf8_valid_up_to(input)`: how many bytes from the start are well-formed UTF-8.
 
 `max_out` is the most bytes an answer may have; a negative number sets no limit. A decoded answer is at most

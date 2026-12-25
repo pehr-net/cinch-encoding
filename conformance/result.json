@@ -3,63 +3,63 @@
  "passed": 294506,
  "total": 294506,
  "date": "2026-12-25",
- "port_commit": "304d49250",
+ "port_commit": "0e06962a7-dirty",
  "sections": {
   "platform textdecoder-fatal": {
-   "cases": 34,
-   "failed": 0
+   "passed": 34,
+   "total": 34
   },
   "platform textdecoder-utf16-surrogates": {
-   "cases": 10,
-   "failed": 0
+   "passed": 10,
+   "total": 10
   },
   "platform textdecoder-mistakes": {
-   "cases": 14,
-   "failed": 0
+   "passed": 14,
+   "total": 14
   },
   "platform textdecoder-eof": {
-   "cases": 10,
-   "failed": 0
+   "passed": 10,
+   "total": 10
   },
   "platform textdecoder-byte-order-marks": {
-   "cases": 6,
-   "failed": 0
+   "passed": 6,
+   "total": 6
   },
   "platform textdecoder-ignorebom": {
-   "cases": 3,
-   "failed": 0
+   "passed": 3,
+   "total": 3
   },
   "platform textdecoder-fatal-single-byte": {
-   "cases": 7168,
-   "failed": 0
+   "passed": 7168,
+   "total": 7168
   },
   "platform textdecoder-labels": {
-   "cases": 3876,
-   "failed": 0
+   "passed": 3876,
+   "total": 3876
   },
   "platform single-byte-decoder": {
-   "cases": 165,
-   "failed": 0
+   "passed": 165,
+   "total": 165
   },
   "the standard": {
-   "cases": 294506,
-   "failed": 0
+   "passed": 294506,
+   "total": 294506
   },
   "the place": {
-   "cases": 83816,
-   "failed": 0
+   "passed": 83816,
+   "total": 83816
   },
   "Python": {
-   "cases": 22519,
-   "failed": 0
+   "passed": 22519,
+   "total": 22519
   },
   "Python's single-byte tables": {
-   "cases": 7226,
-   "failed": 0
+   "passed": 7226,
+   "total": 7226
   },
   "Python's East Asian tables, beside the standard's": {
-   "cases": 245458,
-   "failed": 0
+   "passed": 245458,
+   "total": 245458
   }
  }
 }

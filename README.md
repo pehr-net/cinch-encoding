@@ -121,3 +121,32 @@ python3 ../cinch-ports/run.py source         # the standard, brought into scratc
 
 Apache-2.0, and BSD-3-Clause for the tables made from the standard's data ([NOTICE](NOTICE),
 [LICENSE.whatwg](LICENSE.whatwg)).
+
+## Feature coverage
+
+<!-- coverage:begin -->
+Counted by function, against the Rust crate encoding_rs 0.8.44, and Python 3.14's codecs where it has more: 108 public functions, of which 103 are planned here.
+
+| | of all functions | of the planned ones |
+|---|---|---|
+| Code | 9% (10 of 108) | 9% (10 of 103) |
+| Tests | 9% (10 of 108) | 9% (10 of 103) |
+| Proved safe | 9% (10 of 108) | 9% (10 of 103) |
+| Proved right | 0% (0 of 108) | 0% (0 of 103) |
+
+Code: we have it, for a program in Cinch; what Rust and Python can call is said elsewhere on this page. Tests: its answers were compared with the reference or an official test set. Proved safe: at least one of staying in bounds, never trapping and always ending is proved of it. Proved right: that it gives the right answer is proved. A type or a constant has nothing to prove, and is not ticked. Computed from the committed list and results, never typed in.
+
+**Not written yet:** `Encoding::for_label_no_replacement`, `Encoding::for_bom`, `Encoding::can_encode_everything`, `Encoding::is_ascii_compatible`, `Encoding::is_single_byte`, `Encoding::decode: the encoding a mark chose`, `Encoding: whether anything was replaced, in the answers of the three decode functions`, `Encoding::encode: the encoding written and whether anything was replaced`, `Encoding::new_decoder`, `Encoding::new_decoder_with_bom_removal`, `Encoding::new_decoder_without_bom_handling`, `Encoding::new_encoder`, `Encoding::ascii_valid_up_to`, `Encoding::iso_2022_jp_ascii_valid_up_to`, `Encoding: equality`, `Encoding: ordering`, `Encoding: Hash`, `Encoding: Serialize and Deserialize`, `Decoder::encoding`, `Decoder::max_utf8_buffer_length`, `Decoder::max_utf8_buffer_length_without_replacement`, `Decoder::decode_to_utf8`, `Decoder::decode_to_str`, `Decoder::decode_to_string`, `Decoder::decode_to_str_without_replacement`, `Decoder::decode_to_string_without_replacement`, `Decoder::decode_to_utf8_without_replacement`, `Decoder::max_utf16_buffer_length`, `Decoder::decode_to_utf16`, `Decoder::decode_to_utf16_without_replacement`, `Decoder::latin1_byte_compatible_up_to`, `Encoder::encoding`, `Encoder::has_pending_state`, `Encoder::max_buffer_length_from_utf8_if_no_unmappables`, `Encoder::max_buffer_length_from_utf8_without_replacement`, `Encoder::encode_from_utf8`, `Encoder::encode_from_utf8_to_vec`, `Encoder::encode_from_utf8_without_replacement`, `Encoder::encode_from_utf8_to_vec_without_replacement`, `Encoder::max_buffer_length_from_utf16_if_no_unmappables`, `Encoder::max_buffer_length_from_utf16_without_replacement`, `Encoder::encode_from_utf16`, `Encoder::encode_from_utf16_without_replacement`, `mem::is_ascii`, `mem::is_basic_latin`, `mem::is_utf8_latin1`, `mem::is_str_latin1`, `mem::is_utf16_latin1`, `mem::is_utf8_bidi`, `mem::is_str_bidi`, `mem::is_utf16_bidi`, `mem::is_char_bidi`, `mem::is_utf16_code_unit_bidi`, `mem::check_utf8_for_latin1_and_bidi`, `mem::check_str_for_latin1_and_bidi`, `mem::check_utf16_for_latin1_and_bidi`, `mem::convert_utf8_to_utf16`, `mem::convert_str_to_utf16`, `mem::convert_utf8_to_utf16_without_replacement`, `mem::convert_utf16_to_utf8_partial`, `mem::convert_utf16_to_utf8`, `mem::convert_utf16_to_str_partial`, `mem::convert_utf16_to_str`, `mem::convert_latin1_to_utf16`, `mem::convert_latin1_to_utf8_partial`, `mem::convert_latin1_to_utf8`, `mem::convert_latin1_to_str_partial`, `mem::convert_latin1_to_str`, `mem::convert_utf8_to_latin1_lossy`, `mem::convert_utf16_to_latin1_lossy`, `mem::decode_latin1`, `mem::encode_latin1_lossy`, `mem::utf16_valid_up_to`, `mem::utf8_latin1_up_to`, `mem::str_latin1_up_to`, `mem::ensure_utf16_validity`, `mem::copy_ascii_to_ascii`, `mem::copy_ascii_to_basic_latin`, `mem::copy_basic_latin_to_ascii`, `codecs: the error handler ignore`, `codecs: the error handler backslashreplace`, `codecs: the error handler namereplace`, `codecs: the error handlers surrogateescape and surrogatepass`, `codecs: the byte order marks as constants`, `codecs: UTF-7`, `codecs: UTF-32`, `codecs: IBM and EBCDIC code pages beyond the standard`, `codecs: the other Mac, Kazakh, Tajik and HP encodings`, `codecs: ISO-8859-1 and ISO-8859-9 as they are, not as windows-1252 and windows-1254`, `codecs: Japanese encodings of 2004 and the other forms of ISO-2022-JP`, `codecs: Johab, and code pages 949 and 950 with their own tables`, `codecs: IDNA, Punycode, unicode_escape and raw_unicode_escape`.
+
+**Partly written, and counted as not written:**
+
+- `The 40 encodings, a constant each`: a name for UTF-8 and the two UTF-16s; the other 37 are found by their label, or by their number with encoding-of
+
+**Left out on purpose:**
+
+- `Debug text of Encoding, Decoder and Encoder`: text for Rust's own debugging
+- `codecs: register, register_error, lookup_error and CodecInfo`: Python's own registry and classes for codecs written in Python
+- `codecs: open, EncodedFile and the stream classes`: files, which this library does not touch
+- `codecs: base64, bz2, hex, quopri, rot13, uu and zlib`: not encodings of text
+- `codecs: mbcs and oem`: Windows' own setting, which a pure function cannot read
+<!-- coverage:end -->

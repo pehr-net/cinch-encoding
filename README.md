@@ -5,7 +5,8 @@ The character encodings of the web, by the WHATWG [Encoding Standard](https://en
 [encoding_rs](https://github.com/hsivonen/encoding_rs) does for Firefox. **Status: in development.
 The library compiles and passes its tests and conformance run. It is slow: counted in
 instructions, not timed, it takes 1.3 to 29 times what encoding_rs does, and more than 10 times in 15 of the 28 cases (below).
-The Rust and Python packages have not been built.**
+The Rust and Python packages build and give the same right answers
+in 48 cases ([the result](conformance/routes/result.json)); neither is published.**
 
 ## What works
 

@@ -3,7 +3,7 @@ Copyright 2026 Pehr Anderson
 
 Licensed under the Apache License, Version 2.0; see LICENSE.
 
-The tables encoding/label-data.cinch and encoding/single-byte-data.cinch are made from the data files
+The tables in encoding/*-data.cinch are made from the data files
 of the Encoding Standard (whatwg/encoding), Copyright © WHATWG (Apple, Google, Mozilla,
 Microsoft), and are used under the BSD 3-Clause License; see LICENSE.whatwg. The library is
 written from the text of the same standard, which is licensed under CC BY 4.0

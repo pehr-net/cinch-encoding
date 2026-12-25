@@ -217,20 +217,20 @@ range-pointer c =
     let k = last-from gb/range-points c 0 207 in
     wrapping-add-i64 (three gb/range-pointers k) (wrapping-sub-i64 c (three gb/range-points k))
 
--- | v / 10 and v / 126, for v from 0 to 1237575 and to 123757.
+-- | v / 10 and v / 126 (a third byte has 126 values), for v from 0 to 1237575 and to 123757.
 #[inline(always)]
 tenth: I64 -> I64
 tenth v = wrapping-shr-i64 (wrapping-mul-i64 v 429496730) 32
 
 #[inline(always)]
-part-126: I64 -> I64
-part-126 v = wrapping-shr-i64 (wrapping-mul-i64 v 34087043) 32
+column-part: I64 -> I64
+column-part v = wrapping-shr-i64 (wrapping-mul-i64 v 34087043) 32
 
 -- | The four bytes of a pointer, as one number.
 four-bytes: I64 -> I64
 four-bytes p =
   let x = tenth p in
-  let y = part-126 x in
+  let y = column-part x in
   let z = tenth y in
   let digit4 = wrapping-sub-i64 p (wrapping-mul-i64 x 10) in
   let byte3 = wrapping-sub-i64 x (wrapping-mul-i64 y 126) in

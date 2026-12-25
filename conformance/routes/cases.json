@@ -195,18 +195,137 @@
    "error": 1
   },
   {
-   "name": "decode-not-yet",
+   "name": "decode-gb18030",
    "export": "decode",
+   "args": [
+    {
+     "hex": "67623138303330"
+    },
+    {
+     "hex": "4180b0a181308130903081308130ff"
+    },
+    -1
+   ],
+   "output_len": 20,
+   "output_sha256": "da685a3f2957b9604545227c79f501416999a843526a653e0f193166d70f1eed"
+  },
+  {
+   "name": "decode-big5-accent",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "62696735"
+    },
+    {
+     "hex": "8862a4408141"
+    },
+    -1
+   ],
+   "output_len": 11,
+   "output_sha256": "ee98ded0311c9990e203cc346462dac5c7bb04a4ee2d557594e64302c70fbe30"
+  },
+  {
+   "name": "decode-iso-2022-jp",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "69736f2d323032322d6a70"
+    },
+    {
+     "hex": "1b244234413b7a1b284a5c1b2849311b28427e"
+    },
+    -1
+   ],
+   "output_len": 12,
+   "output_sha256": "a45424da192c27782515382e4f1f1bbe4a31bd9034a3fe1d0d333bafb11806c6"
+  },
+  {
+   "name": "strict-shift-jis",
+   "export": "decode_strict",
+   "args": [
+    {
+     "hex": "73686966745f6a6973"
+    },
+    {
+     "hex": "8abf8e9ab6c5"
+    },
+    -1
+   ],
+   "output_len": 12,
+   "output_sha256": "5a72fcbbec9aef5a319df21aebbc36750e5d828dec35287f283c0ff92be3fa0b"
+  },
+  {
+   "name": "strict-euc-kr-cut",
+   "export": "decode_strict",
+   "args": [
+    {
+     "hex": "6575632d6b72"
+    },
+    {
+     "hex": "b0a1b0"
+    },
+    -1
+   ],
+   "error": 2
+  },
+  {
+   "name": "encode-iso-2022-jp",
+   "export": "encode",
+   "args": [
+    {
+     "hex": "69736f2d323032322d6a70"
+    },
+    {
+     "hex": "61e6bca2e5ad97c2a5c3a91b7a"
+    },
+    -1
+   ],
+   "output_len": 30,
+   "output_sha256": "1a64b70305986e38426bd2855b02e8eba73599bf2ef34cd2751c2fb579f33e7e"
+  },
+  {
+   "name": "encode-gbk",
+   "export": "encode",
    "args": [
     {
      "hex": "67626b"
     },
     {
-     "hex": "61"
+     "hex": "e4b8ade282acf09f9880"
     },
     -1
    ],
-   "error": 6
+   "output_len": 12,
+   "output_sha256": "7fe5433d5256de9633df76ea0c9333e2c9c5c442bfb0b24d3ee2edf7942deb9b"
+  },
+  {
+   "name": "encode-strict-gb18030",
+   "export": "encode_strict",
+   "args": [
+    {
+     "hex": "67623138303330"
+    },
+    {
+     "hex": "e4b8adf09f9880c280"
+    },
+    -1
+   ],
+   "output_len": 10,
+   "output_sha256": "c9ea6c76bb4d95aabd75bb0a2ce15541dcad80e6ed31f3681ea9be3a517d5106"
+  },
+  {
+   "name": "encode-strict-gb18030-lacks",
+   "export": "encode_strict",
+   "args": [
+    {
+     "hex": "67623138303330"
+    },
+    {
+     "hex": "61ee97a5"
+    },
+    -1
+   ],
+   "error": 4
   },
   {
    "name": "strict-reads",

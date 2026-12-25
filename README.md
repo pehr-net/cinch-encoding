@@ -13,7 +13,7 @@ Written, not yet compiled.**
 | UTF-8: well-formedness, and decoding with U+FFFD or refusal | written |
 | UTF-16LE, UTF-16BE, byte order marks | written |
 | The 28 single-byte encodings, x-user-defined and replacement, both ways | written |
-| gb18030, GBK, Big5, EUC-KR, EUC-JP, Shift_JIS, ISO-2022-JP | next; found by label and refused |
+| gb18030, GBK, Big5, EUC-KR, EUC-JP, Shift_JIS, ISO-2022-JP, both ways | written |
 | Decoding a stream in pieces; encoding_rs's `mem` functions | not planned at first |
 
 The library is `encoding/codec`: `decode`, `decode-strict`, `encode` and `encode-strict`, from bytes to
@@ -34,10 +34,17 @@ programs that break it and must be refused:
 - **No effects:** the library does no input or output and calls no C.
 
 Tested, and not proved: that the loops take the proved steps in order over a whole text; how many bytes one
-U+FFFD stands for; labels and byte order marks; and the single-byte tables, where a program goes through every
-entry.
+U+FFFD stands for; labels and byte order marks; and every table. The check program goes through all the
+single-byte tables, and it writes every character of Unicode in each East Asian encoding and reads it
+back. The standard itself writes some characters as another's bytes, so these do not come back:
 
-The `conformance` step asks the library about 110,000 questions. Its judges:
+| Encoding | Not read back as written |
+| --- | --- |
+| GBK, gb18030 | 18 private-use characters, from U+E78D to U+E864, read as the characters that replaced them in 2022 |
+| EUC-JP, Shift_JIS | U+00A5 and U+203E, read as `\` and `~`; U+2212, read as U+FF0D |
+| ISO-2022-JP | the 63 half-width katakana, read as full-width; U+2212, read as U+FF0D |
+
+The `conformance` step asks the library about 185,000 questions. Its judges:
 
 - the web platform tests' own cases, and the standard's steps run as a program. For the rules (errors, marks, U+FFFD)
   these are a real check. For the single-byte tables they only show faithful copying, since their answers come
@@ -54,11 +61,16 @@ The `conformance` step asks the library about 110,000 questions. Its judges:
 
   AE and BE are where the Belarusian letter goes; Python keeps KOI8-R's box lines there.
 
+  For the East Asian encodings the standard's index files are held to Python's tables, 245,458
+  characters alike and 38 not. `PYTHON_EAST` in [the judge](conformance/judge.py) lists each: 20 in
+  gb18030, where Python has the 2005 edition; 11 in Big5 and 7 in EUC-JP, where the two sources chose
+  different characters for a symbol such as the wave dash. Characters Python lacks are not compared.
+
 A Python copy of the algorithm has passed all of them. That says nothing about the compiled library.
 
 ## Tables
 
-`encoding/label-data.cinch` and `encoding/single-byte-data.cinch` hold string constants and nothing else.
+The modules of `encoding/` named `-data` hold string constants and nothing else.
 `tools/tables.py` makes them from the standard's files, and the conformance step makes them again
 and compares. They are read through cinch-unicode's `unicode/lookup`.
 
@@ -76,8 +88,8 @@ python3 ../cinch-ports/run.py source         # the standard, brought into scratc
 
 ## Layout
 
-- `encoding/`: the library. `buffer` holds every access to a byte; `utf8`, `label`, `decode` and `encode`
-  build on it, and `codec` is what callers import.
+- `encoding/`: the library. `buffer` holds every access to a byte; `utf8`, `label`, `east` (six East Asian
+  encodings), `iso-2022-jp`, `decode` and `encode` build on it, and `codec` is what callers import.
 - `main.cinch`: the test suite. `testee.cinch`, `conformance/`: the judged run.
 - `cinch-encoding.cinch`, `conformance/routes/`: the exports to Rust and Python, and their cases.
 - `proofs/`: the check program, and a false version of each claim that must be refused.

@@ -28,7 +28,7 @@ enc.encoding_name("latin1")                          # b'windows-1252'
 three times its input.
 
 **Refusals** carry a code: 1 an unknown label, 2 malformed bytes, 3 an answer past `max_out`, 4 a
-character the encoding lacks, 5 text to encode that is not UTF-8, 6 an encoding not written yet.
+character the encoding lacks, 5 text to encode that is not UTF-8.
 
-**Encodings:** UTF-8, UTF-16, the 28 single-byte encodings, x-user-defined and replacement. Not yet: GBK,
-gb18030, Big5, EUC-JP, ISO-2022-JP, Shift_JIS and EUC-KR. There is no decoding of a stream in pieces.
+**Encodings:** all 40 of the standard: UTF-8, UTF-16, the 28 single-byte encodings, GBK, gb18030, Big5,
+EUC-JP, ISO-2022-JP, Shift_JIS, EUC-KR, x-user-defined and replacement. There is no decoding of a stream in pieces.

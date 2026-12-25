@@ -672,6 +672,17 @@
     }
    ],
    "returns": 1000000
+  },
+  {
+   "name": "many-spaces",
+   "export": "encoding_name",
+   "args": [
+    {
+     "file": "many-spaces.bin"
+    }
+   ],
+   "output_len": 12,
+   "output_sha256": "e232b7d1e14bb15721ca38f6dfaf7e3de4486fed67f748ee3fe968ea12edccd1"
   }
  ]
 }

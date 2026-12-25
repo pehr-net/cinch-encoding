@@ -75,7 +75,7 @@ def number(n, width):
 
 def quoted(data):
     """ASCII bytes as a Cinch string literal."""
-    return '"' + ''.join(chr(b) if 32 <= b < 127 and b not in (34, 92) else f'\\u{{{b:X}}}' for b in data) + '"'
+    return '"' + ''.join(chr(b) if 32 <= b < 127 and b not in (34, 60, 92, 123) else f'\\u{{{b:X}}}' for b in data) + '"'
 
 
 def module(commit, files, tables):

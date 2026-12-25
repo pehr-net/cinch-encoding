@@ -3,8 +3,9 @@
 The character encodings of the web, by the WHATWG [Encoding Standard](https://encoding.spec.whatwg.org/), in
 [Cinch](https://github.com/iand675/cinch): the job the Rust crate
 [encoding_rs](https://github.com/hsivonen/encoding_rs) does for Firefox. **Status: in development.
-The library compiles and passes its tests and conformance run. It is slow: on most encodings it takes 15 to 90 times the
-instructions encoding_rs does (below). The Rust and Python packages have not been built.**
+The library compiles and passes its tests and conformance run. It is slow: counted in
+instructions, not timed, it takes 2 to 550 times what encoding_rs does, and 15 to 90 times in 17 of the 28 cases (below).
+The Rust and Python packages have not been built.**
 
 ## What works
 

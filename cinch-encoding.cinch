@@ -1,0 +1,69 @@
+-- | cinch-encoding called from Rust and Python: thin wrappers over encoding/codec. Each byte string
+-- comes in as a pointer and its length, lent by the caller; an answer goes out through a buffer the
+-- caller lends, `out` of `cap` bytes, its length returned. `max-out` is the most bytes an answer may
+-- have, a negative number for no limit.
+--
+-- - `decode`: bytes to UTF-8 as a browser does, a byte order mark deciding and U+FFFD for
+--   malformed bytes. `decode-strict` refuses malformed bytes, and drops only the encoding's own mark.
+-- - `encode`: UTF-8 to an encoding, an HTML character reference for what it lacks. `encode-strict`
+--   refuses instead. Both write UTF-8 where the standard writes nothing else: UTF-16, replacement.
+-- - `encoding-name`: the standard's name for a label.
+-- - `utf8-valid-up-to`: how many bytes from the start are well-formed UTF-8.
+--
+-- The codes, negated: 1 a label the standard does not have, 2 malformed bytes, 3 an answer past
+-- `max-out`, 4 a character the encoding lacks, 5 text to encode that is not UTF-8, 6 an encoding this
+-- library does not read or write yet.
+
+import data/bytes (len-i64)
+import data/core (Err, None, Ok, Some)
+import data/machine (wrapping-sub-i64)
+import data/result (Result)
+import data/string (to-bytes)
+import encoding/codec (
+  Malformed, NotInEncoding, NotSupported, NotText, PastLimit, Refusal, decode as read-text,
+  decode-strict as read-strict, encode as write-text, encode-strict as write-strict)
+import encoding/label (Encoding, for-label, name)
+import encoding/utf8 (valid-from)
+import route/lent (lent-at, lent-bytes, lent-out)
+
+code: Refusal -> I64
+code r = case r of
+  Malformed _ -> 2
+  PastLimit -> 3
+  NotInEncoding _ -> 4
+  NotText _ -> 5
+  NotSupported -> 6
+
+answer: Bytes -> Bytes -> I64 -> (Encoding -> Bytes -> I64 -> Result Refusal Bytes) -> RawPtr U8 -> I64 -> [IO] I64
+answer label b max-out f out cap = case for-label label (len-i64 label) of
+  None -> -1
+  Some e -> case f e b max-out of
+    Err r -> wrapping-sub-i64 0 (code r)
+    Ok done -> lent-out done (lent-at out) cap
+
+decode: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+decode label label-len input len max-out out cap = answer (lent-bytes label label-len) (lent-bytes input len) max-out read-text out cap
+
+decode-strict: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+decode-strict label label-len input len max-out out cap = answer (lent-bytes label label-len) (lent-bytes input len) max-out read-strict out cap
+
+encode: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+encode label label-len text len max-out out cap = answer (lent-bytes label label-len) (lent-bytes text len) max-out write-text out cap
+
+encode-strict: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+encode-strict label label-len text len max-out out cap = answer (lent-bytes label label-len) (lent-bytes text len) max-out write-strict out cap
+
+encoding-name: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+encoding-name label label-len out cap = case for-label (lent-bytes label label-len) label-len of
+  None -> -1
+  Some e -> lent-out (to-bytes (name e)) (lent-at out) cap
+
+utf8-valid-up-to: RawPtr U8 -> I64 -> I64
+utf8-valid-up-to input len = valid-from (lent-bytes input len) len 0
+
+foreign export ccall "ce_decode" decode: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+foreign export ccall "ce_decode_strict" decode-strict: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+foreign export ccall "ce_encode" encode: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+foreign export ccall "ce_encode_strict" encode-strict: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+foreign export ccall "ce_encoding_name" encoding-name: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+foreign export ccall "ce_utf8_valid_up_to" utf8-valid-up-to: RawPtr U8 -> I64 -> I64

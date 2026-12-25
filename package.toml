@@ -1,0 +1,41 @@
+# cinch-encoding as a Cinch package: Cinch's own manifest (schema 2), which upstream's tools read for
+# the package's name, version and licence. The version is the repository's one number: a release
+# moves it here and nowhere else.
+#
+# `modules` names the library only; the tests and the conformance program stay out of a dependent's
+# build.
+schema = 2
+name = "pehr-net/cinch-encoding"
+version = "0.1.0"
+description = "The WHATWG Encoding Standard's character encodings, written in Cinch"
+license = "Apache-2.0 AND BSD-3-Clause"
+license-file = "LICENSE"
+modules = [
+  { path = "encoding/buffer.cinch" },
+  { path = "encoding/utf8.cinch" },
+  { path = "encoding/label-data.cinch" },
+  { path = "encoding/label.cinch" },
+  { path = "encoding/single-byte-data.cinch" },
+  { path = "encoding/decode.cinch" },
+  { path = "encoding/encode.cinch" },
+  { path = "encoding/codec.cinch" },
+]
+
+# What cinch-bindings' driver writes into a PyPI project and a crate ("Publishing to PyPI and
+# crates.io" in its project/README.md). Cinch's tools ignore this table. The names there are the
+# exports module's, cinch-encoding.
+[publish]
+readme = "docs/package-readme.md"
+notices = ["NOTICE", "LICENSE.whatwg"]
+authors = ["Pehr Anderson"]
+repository = "https://github.com/pehr-net/cinch-encoding"
+keywords = ["encoding", "charset", "utf-8", "utf-16", "cinch"]
+categories = ["encoding", "text-processing"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Intended Audience :: Developers",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Text Processing",
+]
+requires-python = ">=3.9"

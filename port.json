@@ -1,0 +1,322 @@
+{
+ "port": "cinch-encoding",
+ "ship": [
+  "port.json",
+  "upstream.json",
+  "steps",
+  "tools",
+  "encoding",
+  "main.cinch",
+  "testee.cinch",
+  "conformance/judge.py",
+  "conformance/routes",
+  "cinch-encoding.cinch",
+  "proofs/check",
+  "proofs/false",
+  "package.toml",
+  "LICENSE",
+  "LICENSE.whatwg",
+  "NOTICE",
+  "docs/package-readme.md"
+ ],
+ "steps": {
+  "fetch": {
+   "help": "the standard, the web platform tests' encoding directory and encoding_rs, at their pins; runs none of them",
+   "sandbox": "fetch",
+   "script": "steps/fetch.sh"
+  },
+  "test": {
+   "help": "the test suite on the seed compiler (cinch run main.cinch); arguments added, such as --opt-level 2",
+   "sandbox": "build",
+   "script": "steps/test.sh"
+  },
+  "stage3": {
+   "help": "the test suite built by Stage 3 and run; argument: the optimisation level (2)",
+   "sandbox": "build",
+   "script": "steps/stage3.sh"
+  },
+  "entry": {
+   "help": "an entry file of the tree, given after --, built by Stage 3 and run",
+   "sandbox": "build",
+   "script": "steps/entry.sh"
+  },
+  "cinch": {
+   "help": "any cinch command in the tree, on the seed compiler, given after --",
+   "sandbox": "build",
+   "script": "steps/cinch.sh"
+  },
+  "source": {
+   "help": "bring the standard's index files, table of labels and licence, and the web platform tests' encoding directory, back into scratch/source to read; runs nothing",
+   "sandbox": "build",
+   "script": "steps/source.sh",
+   "bring_back": [
+    {
+     "from": "source.tar.gz",
+     "to": "scratch/source",
+     "as": "tar"
+    }
+   ]
+  },
+  "conformance": {
+   "help": "the library's answers judged by the web platform tests, by the standard's own steps and by Python's UTF-8 decoder; the verdict into conformance/verdict.txt; reads PORT_SRC",
+   "sandbox": "build",
+   "script": "steps/conformance.sh",
+   "bring_back": [
+    {
+     "from": "verdict.txt",
+     "to": "conformance/",
+     "as": "file"
+    }
+   ]
+  }
+ },
+ "sources": {
+  "cinch-unicode": {
+   "ship": [
+    "unicode/lookup.cinch"
+   ]
+  },
+  "cinch-bindings": {
+   "ship": [
+    "project"
+   ]
+  }
+ },
+ "exports": {
+  "module": "cinch-encoding.cinch",
+  "cases": "conformance/routes"
+ },
+ "proofs": {
+  "effects/pure-core": {
+   "claim": "no export of the library's modules has an effect in its type, and the source of every module they reach, the standard library apart, holds no foreign import, no prim and no axiom",
+   "entry": "main.cinch",
+   "surface": [
+    "encoding/buffer.cinch",
+    "encoding/utf8.cinch",
+    "encoding/label.cinch",
+    "encoding/decode.cinch",
+    "encoding/encode.cinch",
+    "encoding/codec.cinch"
+   ],
+   "false": "proofs/false/effects-ambient"
+  },
+  "effects/capability-only": {
+   "claim": "no export of the library's modules does input or output, so none reaches a network, file, clock, environment or random source",
+   "entry": "main.cinch",
+   "surface": [
+    "encoding/buffer.cinch",
+    "encoding/utf8.cinch",
+    "encoding/label.cinch",
+    "encoding/decode.cinch",
+    "encoding/encode.cinch",
+    "encoding/codec.cinch"
+   ],
+   "false": "proofs/false/effects-ambient"
+  },
+  "effects/foreign-listed": {
+   "claim": "the library's modules reach no C symbol, by a foreign import or from a prim; what the standard library calls is the compiler's",
+   "entry": "main.cinch",
+   "surface": [
+    "encoding/buffer.cinch",
+    "encoding/utf8.cinch",
+    "encoding/label.cinch",
+    "encoding/decode.cinch",
+    "encoding/encode.cinch",
+    "encoding/codec.cinch"
+   ],
+   "foreign": [],
+   "false": "proofs/false/effects-foreign"
+  },
+  "effects/bounded-writes": {
+   "excluded": "not stated: read from the source, every write goes into a buffer the library has just made, but an interface does not say which Bytes a function writes into (cinch-patch-series friction 83)"
+  },
+  "effects/stable-input": {
+   "excluded": "not stated: a caller must leave the bytes unchanged during a call"
+  },
+  "parser/bounds": {
+   "claim": "every byte read, written and copied is inside its buffer, on any bytes whatever: each goes through encoding/buffer, whose tests discharge the data/bytes preconditions, and a table is read through data/string's own test",
+   "check": "proofs/check/library.cinch",
+   "proved": [
+    "encoding/buffer.cinch",
+    "encoding/utf8.cinch",
+    "encoding/label.cinch",
+    "encoding/decode.cinch",
+    "encoding/encode.cinch",
+    "encoding/codec.cinch"
+   ],
+   "false": "proofs/false/parser-bounds"
+  },
+  "parser/no-fault": {
+   "claim": "no trap is reachable from any input: every nat/from-i64 carries its 0 <= x evidence, nothing divides, and every sum is a total wrapping form; running out of memory or stack is outside the claim",
+   "check": "proofs/check/library.cinch",
+   "proved": [
+    "encoding/buffer.cinch",
+    "encoding/utf8.cinch",
+    "encoding/label.cinch",
+    "encoding/decode.cinch",
+    "encoding/encode.cinch",
+    "encoding/codec.cinch"
+   ],
+   "false": "proofs/false/parser-no-fault"
+  },
+  "parser/terminates": {
+   "claim": "every loop ends on every input, by a measure the checker proves: bytes left, or entries left to search",
+   "check": "proofs/check/library.cinch",
+   "proved": [
+    "encoding/buffer.cinch",
+    "encoding/utf8.cinch",
+    "encoding/label.cinch",
+    "encoding/decode.cinch",
+    "encoding/encode.cinch",
+    "encoding/codec.cinch"
+   ],
+   "false": "proofs/false/parser-terminates"
+  },
+  "parser/verify-implies-safe-read": {
+   "excluded": "no reader relies on a verdict: scalar-at, which reads text already found well formed, tests every position again"
+  },
+  "parser/validator-matches-spec": {
+   "excluded": "tested, not proved: conformance holds every answer against the standard's own steps and the web platform tests"
+  },
+  "parser/round-trip": {
+   "excluded": "tested, not proved: conformance compares both directions with the standard's steps"
+  },
+  "parser/non-malleable": {
+   "excluded": "not so by design: malformed bytes of many kinds decode to the same U+FFFD"
+  },
+  "parser/single-fetch": {
+   "excluded": "not so: the bytes are read once to size the answer and again to write it. If another holder changed them between, a write past the answer would do nothing, and the answer would be wrong"
+  },
+  "parser/bounded-resources": {
+   "excluded": "not proved: read from the source, an answer's size is found and held to the caller's limit before a buffer is made, but no check states it"
+  }
+ },
+ "environment": {
+  "trusted-base": {
+   "obligation-generation": {
+    "relied_on_by": "every claim"
+   },
+   "arithmetic-checker": {
+    "relied_on_by": [
+     "parser/bounds",
+     "parser/no-fault",
+     "parser/terminates"
+    ]
+   },
+   "bit-vector-checker": {
+    "not_relied_on": "no claim here cites a bit-vector law"
+   },
+   "sat-checker": {
+    "not_relied_on": "the port has no prim body of its own"
+   },
+   "core-recheck": {
+    "relied_on_by": "every claim"
+   },
+   "compiler-build": {
+    "relied_on_by": "every claim"
+   },
+   "lowering": {
+    "relied_on_by": "every claim"
+   },
+   "runtime": {
+    "relied_on_by": "every claim"
+   },
+   "declared-preconditions": {
+    "relied_on_by": [
+     "parser/bounds",
+     "parser/no-fault"
+    ]
+   },
+   "foreign-code": {
+    "not_relied_on": "effects/foreign-listed holds with an empty list"
+   },
+   "memory": {
+    "assumed": "memory suffices: running out is outside every claim",
+    "relied_on_by": "every claim",
+    "tested": "nothing",
+    "note": "max-out bounds an answer; three bytes of answer to one of input is the most a decoder gives"
+   },
+   "stack": {
+    "assumed": "loops compile to jumps, so the stack does not grow with the input",
+    "relied_on_by": [
+     "parser/no-fault"
+    ],
+    "tested": "nothing",
+    "note": "no long input has been run yet"
+   },
+   "platform": {
+    "assumed": "64-bit Linux",
+    "relied_on_by": "every claim",
+    "tested": "the test suite and conformance, on the test machines only"
+   }
+  },
+  "isolation": {
+   "files": {
+    "excluded_by": [
+     "effects/pure-core"
+    ]
+   },
+   "standard-streams": {
+    "excluded_by": [
+     "effects/pure-core"
+    ]
+   },
+   "network": {
+    "excluded_by": [
+     "effects/pure-core"
+    ]
+   },
+   "environment-variables": {
+    "excluded_by": [
+     "effects/pure-core"
+    ]
+   },
+   "processes": {
+    "excluded_by": [
+     "effects/pure-core"
+    ]
+   },
+   "clock": {
+    "excluded_by": [
+     "effects/pure-core"
+    ]
+   },
+   "randomness": {
+    "excluded_by": [
+     "effects/pure-core"
+    ]
+   },
+   "raw-memory": {
+    "excluded_by": [
+     "effects/pure-core"
+    ]
+   },
+   "foreign-calls": {
+    "excluded_by": [
+     "effects/foreign-listed"
+    ],
+    "not_shown": "the runtime built-ins the standard library uses, which the list leaves out"
+   },
+   "caller-buffers": {
+    "open": "read from the source, the library writes only into buffers it has just made, and no type can say so",
+    "not_shown": "that a call leaves the caller's bytes as they were"
+   },
+   "input-changed-by-task": {
+    "open": "no claim here covers it, and it has not been tried",
+    "not_shown": "that the answer is of the bytes that were sized; every read and write is still tested against its buffer"
+   },
+   "input-changed-by-foreign-code": {
+    "open": "no Cinch proof can see it: a caller lending memory must keep it unchanged during the call",
+    "not_shown": "that the answer is of the bytes that were sized; every read and write is still tested against its buffer"
+   },
+   "input-changed-by-another-process": {
+    "open": "a caller can lend a mapped file, and must keep it unchanged during the call",
+    "not_shown": "that the answer is of the bytes that were sized; every read and write is still tested against its buffer"
+   },
+   "memory-exhaustion": {
+    "open": "the runtime stops the program",
+    "not_shown": "how much memory a call needs"
+   }
+  }
+ }
+}

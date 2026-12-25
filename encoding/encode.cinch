@@ -1,0 +1,94 @@
+-- | Encoding UTF-8 text: the byte each character has in an encoding, and two passes over the text, one
+-- that finds the size of the answer and whether to refuse, and one that writes it. The text is
+-- well-formed UTF-8, which the caller has checked.
+
+import data/bytes (len-i64)
+import data/machine (wrapping-add-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
+import data/string as string
+import encoding/buffer (copy, put, room)
+import encoding/decode (Reader, Single, User, Utf8, point)
+import encoding/single-byte-data as single
+import encoding/utf8 as utf8
+import unicode/lookup (byte)
+
+export encoded-size, encoded
+
+-- | The byte that means character c, -1 when none does. UTF-8 is not asked here.
+byte-of: Reader -> I64 -> I64
+byte-of r c =
+  if c < 0x80 then c
+  else case r of
+    Single k -> search k c 0 128
+    User -> if 0xF780 <= c && c <= 0xF7FF then wrapping-sub-i64 c 0xF700 else -1
+    _ -> -1
+
+-- | c among the entries of index k from lo up to hi, in order of code point.
+#[decreases(hi - lo)]
+search: I64 -> I64 -> I64 -> I64 -> I64
+search k c lo hi =
+  if lo < hi then
+    let mid = wrapping-shr-i64 (wrapping-add-i64 lo hi) 1 in
+    let j = byte single/order (wrapping-add-i64 (wrapping-shl-i64 k 7) mid) in
+    let p = point k j in
+    if p == c then wrapping-add-i64 0x80 j
+    else if lo <= mid && mid < hi then
+      if c < p then search k c lo mid else search k c (wrapping-add-i64 mid 1) hi
+    else -1
+  else -1
+
+-- | The bytes of an HTML character reference to c, `&#` its digits `;`, for c up to 0x10FFFF.
+reference-size: I64 -> I64
+reference-size c =
+  if c < 1000 then 6 else if c < 10000 then 7 else if c < 100000 then 8 else if c < 1000000 then 9 else 10
+
+-- | An HTML character reference to c, from o.
+put-reference: Bytes -> I64 -> I64 -> Unit
+put-reference out o c =
+  let digits = string/to-bytes (string/from-i64 c) in
+  let n = len-i64 digits in
+  let _ = put out o 38 in
+  let _ = put out (wrapping-add-i64 o 1) 35 in
+  let _ = copy out (wrapping-add-i64 o 2) digits 0 n in
+  put out (wrapping-add-i64 o (wrapping-add-i64 n 2)) 59
+
+-- | The bytes the text takes once encoded. When `strict`, a character at i that the encoding lacks
+-- makes it -1 - i; when not, it counts as an HTML character reference.
+encoded-size: Reader -> Bool -> Bytes -> I64
+encoded-size r strict b = case r of
+  Utf8 -> len-i64 b
+  _ -> size-loop r strict b (len-i64 b) 0 0
+
+#[decreases(n - i)]
+size-loop: Reader -> Bool -> Bytes -> I64 -> I64 -> I64 -> I64
+size-loop r strict b n i size =
+  if i < n then
+    let c = utf8/scalar-at b i in
+    let have = 0 <= byte-of r c in
+    if strict && not have then wrapping-sub-i64 (-1) i
+    else
+      let next = wrapping-add-i64 i (utf8/scalar-width c) in
+      let more = wrapping-add-i64 size (if have then 1 else reference-size c) in
+      if i < next && next <= n then size-loop r strict b n next more else more
+  else size
+
+-- | The text encoded into a new buffer of `size` bytes, as `encoded-size` gave it.
+encoded: Reader -> Bytes -> I64 -> Bytes
+encoded r b size =
+  let out = room size in
+  let n = len-i64 b in
+  let _ = (case r of
+             Utf8 -> copy out 0 b 0 n
+             _ -> write-loop r b n 0 out 0) in
+  out
+
+#[decreases(n - i)]
+write-loop: Reader -> Bytes -> I64 -> I64 -> Bytes -> I64 -> Unit
+write-loop r b n i out o =
+  if i < n then
+    let c = utf8/scalar-at b i in
+    let v = byte-of r c in
+    let _ = (if 0 <= v then put out o v else put-reference out o c) in
+    let next = wrapping-add-i64 i (utf8/scalar-width c) in
+    let at = wrapping-add-i64 o (if 0 <= v then 1 else reference-size c) in
+    if i < next && next <= n then write-loop r b n next out at else ()
+  else ()

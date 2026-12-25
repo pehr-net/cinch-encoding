@@ -1,0 +1,120 @@
+-- | The test suite: cases worked out from the Encoding Standard by hand, each a place where a decoder
+-- is easy to get wrong. Prints each failing check and a count; exits 0 when all pass. The web platform
+-- tests and the exhaustive comparisons are the conformance step's.
+
+import data/bytes as bytes
+import data/core (Cons, Err, List, Nil, None, Ok, Option, Some)
+import data/machine (wrapping-add-i64)
+import data/result (Result)
+import data/string (String)
+import data/string as string
+import encoding/codec (
+  Malformed, NotInEncoding, NotSupported, NotText, PastLimit, Refusal, decode, decode-strict, encode, encode-strict)
+import encoding/label (Encoding, for-label, name)
+import encoding/utf8 (valid-from)
+
+-- | What is checked, and whether it held.
+data Check
+  | Check: String -> Bool -> Check
+
+shown: Result Refusal Bytes -> String
+shown r = case r of
+  Ok b -> case string/from-bytes b of
+    Some s -> s
+    None -> "not UTF-8"
+  Err e -> refusal e
+
+refusal: Refusal -> String
+refusal e = case e of
+  Malformed i -> string/concat "malformed at " (string/from-i64 i)
+  PastLimit -> "past the limit"
+  NotInEncoding i -> string/concat "not in the encoding at " (string/from-i64 i)
+  NotText i -> string/concat "not text at " (string/from-i64 i)
+  NotSupported -> "not supported"
+
+with-label: String -> (Encoding -> String) -> String
+with-label label f =
+  let b = string/to-bytes label in
+  case for-label b (bytes/len-i64 b) of
+    None -> "no such label"
+    Some e -> f e
+
+reads: String -> Bytes -> String -> Bool
+reads label b want = with-label label (\e -> shown (decode e b -1)) == want
+
+refuses: String -> Bytes -> String -> Bool
+refuses label b want = with-label label (\e -> shown (decode-strict e b -1)) == want
+
+-- | The text written in an encoding, and read back from it.
+round: String -> String -> String
+round label s = with-label label (\e -> case encode-strict e (string/to-bytes s) -1 of
+  Err r -> refusal r
+  Ok b -> shown (decode e b -1))
+
+-- | The text as a form sends it, for encodings whose bytes here are ASCII.
+sent: String -> String -> String
+sent label s = with-label label (\e -> shown (encode e (string/to-bytes s) -1))
+
+named: String -> String
+named label = with-label label name
+
+checks: List Check
+checks =
+  [ Check "a label" (named "latin1" == "windows-1252"),
+    Check "white space and case" (named "\u{9} \u{C}Utf-8\u{D}\u{A}" == "UTF-8"),
+    Check "the first and last labels" (named "866" == "IBM866" && named "x-x-big5" == "Big5"),
+    Check "no label" (named "" == "no such label" && named "utf-7" == "no such label" && named "utf" == "no such label"),
+    Check "a tab is not inside a label" (named "utf\u{9}8" == "no such label"),
+    Check "UTF-8" (reads "utf-8" [0x61, 0xC3, 0xA9, 0xE2, 0x82, 0xAC, 0xF0, 0x9F, 0x98, 0x80] "a\u{E9}\u{20AC}\u{1F600}"),
+    Check "a byte that starts nothing" (reads "utf-8" [0x80, 0x61, 0xFF] "\u{FFFD}a\u{FFFD}"),
+    Check "two bytes gone before the third breaks" (reads "utf-8" [0xE2, 0x82, 0x41] "\u{FFFD}A"),
+    Check "an overlong form is an error a byte" (reads "utf-8" [0xE0, 0x80, 0x80] "\u{FFFD}\u{FFFD}\u{FFFD}"),
+    Check "a surrogate is an error a byte" (reads "utf-8" [0xED, 0xA0, 0x80] "\u{FFFD}\u{FFFD}\u{FFFD}"),
+    Check "past U+10FFFF" (reads "utf-8" [0xF4, 0x90, 0x80, 0x80] "\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}"),
+    Check "cut in a character of four bytes" (reads "utf-8" [0x41, 0xF0, 0x9F, 0x98] "A\u{FFFD}"),
+    Check "three malformed bytes keep the size" (reads "utf-8" [0xF0, 0x9F, 0x98, 0x41] "\u{FFFD}A"),
+    Check "the mark is dropped once" (reads "utf-8" [0xEF, 0xBB, 0xBF, 0xEF, 0xBB, 0xBF, 0x41] "\u{FEFF}A"),
+    Check "refused where it breaks" (refuses "utf-8" [0x41, 0x42, 0xE2, 0x82] "malformed at 2"),
+    Check "the first position malformed" (valid-from [0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0xC0] 10 0 == 9),
+    Check "UTF-16LE" (reads "utf-16le" [0x41, 0x00, 0x3D, 0xD8, 0x00, 0xDE] "A\u{1F600}"),
+    Check "UTF-16BE" (reads "utf-16be" [0x00, 0x41, 0xD8, 0x3D, 0xDE, 0x00] "A\u{1F600}"),
+    Check "a first half alone, then a letter" (reads "utf-16le" [0x3D, 0xD8, 0x41, 0x00] "\u{FFFD}A"),
+    Check "a second half alone" (reads "utf-16le" [0x00, 0xDE, 0x41, 0x00] "\u{FFFD}A"),
+    Check "two first halves" (reads "utf-16le" [0x3D, 0xD8, 0x3D, 0xD8, 0x00, 0xDE] "\u{FFFD}\u{1F600}"),
+    Check "a first half and a lone byte are one error" (reads "utf-16le" [0x41, 0x00, 0x3D, 0xD8, 0x41] "A\u{FFFD}"),
+    Check "a lone byte" (reads "utf-16be" [0x00] "\u{FFFD}" && refuses "utf-16be" [0x00, 0x41, 0x00] "malformed at 2"),
+    Check "a mark decides" (reads "windows-1252" [0xFF, 0xFE, 0x41, 0x00] "A"),
+    Check "when strict, another's mark is text" (refuses "windows-1252" [0xFF, 0xFE] "\u{FF}\u{FE}"),
+    Check "when strict, its own mark goes" (refuses "utf-16be" [0xFE, 0xFF, 0x00, 0x41] "A"),
+    Check "windows-1252" (reads "ascii" [0x80, 0x81, 0xE9] "\u{20AC}\u{81}\u{E9}"),
+    Check "a byte with no character" (reads "windows-1253" [0xAA] "\u{FFFD}" && refuses "windows-1253" [0x41, 0xAA] "malformed at 1"),
+    Check "both of ISO-8859-8" (reads "iso-8859-8" [0xE0] "\u{5D0}" && reads "iso-8859-8-i" [0xE0] "\u{5D0}"),
+    Check "x-user-defined" (reads "x-user-defined" [0x7F, 0x80, 0xFF] "\u{7F}\u{F780}\u{F7FF}"),
+    Check "replacement" (reads "hz-gb-2312" [0x41, 0x42] "\u{FFFD}" && reads "hz-gb-2312" [] ""),
+    Check "written and read back" (round "koi8-r" "\u{41F}\u{440}\u{438}\u{432}\u{435}\u{442}" == "\u{41F}\u{440}\u{438}\u{432}\u{435}\u{442}"),
+    Check "x-user-defined back" (round "x-user-defined" "a\u{F780}\u{F7FF}" == "a\u{F780}\u{F7FF}"),
+    Check "a character it lacks" (round "koi8-r" "ab\u{20AC}" == "not in the encoding at 2"),
+    Check "a form's references" (sent "koi8-r" "a\u{20AC}b\u{1F600}\u{10FFFF}\u{A1}" == "a&#8364;b&#128512;&#1114111;&#161;"),
+    Check "UTF-16 is written as UTF-8" (sent "utf-16le" "\u{20AC}" == "\u{20AC}"),
+    Check "text that is not UTF-8" (with-label "koi8-r" (\e -> shown (encode e [0x41, 0xFF] -1)) == "not text at 1"),
+    Check "at the limit and past it" (with-label "latin1" (\e -> shown (decode e [0xE9] 2)) == "\u{E9}" && with-label "latin1" (\e -> shown (decode e [0xE9] 1)) == "past the limit"),
+    Check "not read yet" (reads "gbk" [0x41] "not supported") ]
+
+say: String -> [IO] Unit
+say s = ioWrite (string/to-bytes (string/concat s "\n"))
+
+-- | Says each failing check and then the counts; 0 when none failed.
+report: List Check -> I64 -> I64 -> [IO] Int
+report cs passed failed = case cs of
+  Nil -> do
+    _ <- say (string/concat-all [string/from-i64 passed, " passed, ", string/from-i64 failed, " failed"])
+    if failed == 0 then 0 else 1
+  Cons c rest -> case c of
+    Check what ok ->
+      if ok then report rest (wrapping-add-i64 passed 1) failed
+      else do
+        _ <- say (string/concat "FAIL " what)
+        report rest passed (wrapping-add-i64 failed 1)
+
+main: [IO] Int
+main = report checks 0 0

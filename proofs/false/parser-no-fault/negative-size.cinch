@@ -1,0 +1,11 @@
+-- | False no-fault: encoding/buffer's `room` without its test, so a size below 0 reaches
+-- `nat/from-i64`.
+
+import data/bytes as bytes
+import data/nat as nat
+
+room: I64 -> Bytes
+room n = bytes/new (nat/from-i64 n)
+
+main: [IO] Int
+main = if bytes/len (room 4) == 4 then 0 else 1

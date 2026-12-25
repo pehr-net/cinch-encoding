@@ -1,0 +1,81 @@
+{
+ "upstreams": {
+  "whatwg": {
+   "repo": "https://github.com/whatwg/encoding.git",
+   "tag": null,
+   "commit": "12e5ae955f719d0cbb597547af9e1c68b28db923",
+   "licence": "CC-BY-4.0, BSD-3-Clause for parts in source code",
+   "licence_file": "LICENSE",
+   "roles": [
+    "format-spec"
+   ],
+   "branch": "main",
+   "note": "the Encoding Standard. Its index files and its table of labels are what tools/tables.py makes our tables from",
+   "reads": {
+    "encoding.bs": "the text the library and conformance/judge.py are written from"
+   },
+   "modules": {
+    "encoding/label-data.cinch": [
+     "encodings.json"
+    ],
+    "encoding/single-byte-data.cinch": [
+     "index-ibm866.txt",
+     "index-iso-8859-10.txt",
+     "index-iso-8859-13.txt",
+     "index-iso-8859-14.txt",
+     "index-iso-8859-15.txt",
+     "index-iso-8859-16.txt",
+     "index-iso-8859-2.txt",
+     "index-iso-8859-3.txt",
+     "index-iso-8859-4.txt",
+     "index-iso-8859-5.txt",
+     "index-iso-8859-6.txt",
+     "index-iso-8859-7.txt",
+     "index-iso-8859-8.txt",
+     "index-koi8-r.txt",
+     "index-koi8-u.txt",
+     "index-macintosh.txt",
+     "index-windows-1250.txt",
+     "index-windows-1251.txt",
+     "index-windows-1252.txt",
+     "index-windows-1253.txt",
+     "index-windows-1254.txt",
+     "index-windows-1255.txt",
+     "index-windows-1256.txt",
+     "index-windows-1257.txt",
+     "index-windows-1258.txt",
+     "index-windows-874.txt",
+     "index-x-mac-cyrillic.txt"
+    ]
+   }
+  },
+  "wpt": {
+   "repo": "https://github.com/web-platform-tests/wpt.git",
+   "tag": null,
+   "commit": "078ddfbdf50e1444e3de9f3f47de93bee84e28c0",
+   "licence": "BSD-3-Clause",
+   "licence_file": "LICENSE.md",
+   "roles": [
+    "conformance-suite"
+   ],
+   "branch": "master",
+   "note": "the web platform tests; only encoding/ is fetched",
+   "reads": {
+    "encoding": "conformance/judge.py takes its whole-input cases from the files it names"
+   }
+  },
+  "encoding_rs": {
+   "repo": "https://github.com/hsivonen/encoding_rs.git",
+   "tag": "v0.8.44",
+   "commit": "8e8556af3cf976392b993a9dbe07456a5ef58469",
+   "licence": "(Apache-2.0 OR MIT) AND BSD-3-Clause",
+   "licence_file": "COPYRIGHT",
+   "roles": [
+    "conformance-suite"
+   ],
+   "stable": "^v(\\d+)\\.(\\d+)\\.(\\d+)$",
+   "note": "the Rust crate this library is compared with. None of its code is followed",
+   "reads": {}
+  }
+ }
+}

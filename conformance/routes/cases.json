@@ -1,0 +1,398 @@
+{
+ "_": "Route cases for cinch-encoding.cinch (cinch-ports README, m11), run from Rust and Python by the kit's exports step. The answers are conformance/judge.py's: the Encoding Standard's own steps, not this library's output.",
+ "cases": [
+  {
+   "name": "decode-utf8",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "7574662d38"
+    },
+    {
+     "hex": "6120c3a920e282ac20f09f9880"
+    },
+    -1
+   ],
+   "output_len": 13,
+   "output_sha256": "c2a7e28acacbfa0206b5271ff3e5b7db3457b787cc719a64d3869e0db141d187"
+  },
+  {
+   "name": "decode-utf8-damaged",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "7574662d38"
+    },
+    {
+     "hex": "41e2824280ff"
+    },
+    -1
+   ],
+   "output_len": 11,
+   "output_sha256": "53eb383147a756e55a56d20e5f0bd781d4089fe72100ecd9ea34f8ee690dd9b9"
+  },
+  {
+   "name": "decode-utf8-cut",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "55544638"
+    },
+    {
+     "hex": "41f09f98"
+    },
+    -1
+   ],
+   "output_len": 4,
+   "output_sha256": "d6f2163ef6b7400f2e7c67c952d32ca8f3e96cad49340bc2236a09c533cfce28"
+  },
+  {
+   "name": "decode-utf16-half-and-byte",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "7574662d3136"
+    },
+    {
+     "hex": "41003dd841"
+    },
+    -1
+   ],
+   "output_len": 4,
+   "output_sha256": "d6f2163ef6b7400f2e7c67c952d32ca8f3e96cad49340bc2236a09c533cfce28"
+  },
+  {
+   "name": "decode-utf16be",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "7574662d31366265"
+    },
+    {
+     "hex": "0041d83dde00"
+    },
+    -1
+   ],
+   "output_len": 5,
+   "output_sha256": "3c94a0388b52318853918f13698b0677f047c0f298aba9732f8f3f637f652084"
+  },
+  {
+   "name": "decode-latin1",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "204c6174696e310a"
+    },
+    {
+     "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"
+    },
+    -1
+   ],
+   "output_len": 401,
+   "output_sha256": "cc916e51644a12e8de4ad160910c171a58621ee5dc3a6da6f8b00f8684085f33"
+  },
+  {
+   "name": "decode-mark-decides",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "6b6f69382d72"
+    },
+    {
+     "hex": "efbbbfc3a9"
+    },
+    -1
+   ],
+   "output_len": 2,
+   "output_sha256": "4a99557e4033c3539de2eb65472017cad5f9557f7a0625a09f1c3f6e2ba69c4c"
+  },
+  {
+   "name": "decode-hebrew-lacking",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "69736f2d383835392d382d69"
+    },
+    {
+     "hex": "a1e0"
+    },
+    -1
+   ],
+   "output_len": 5,
+   "output_sha256": "22d91fa6160a3058dff041cbc30de3c403fadaa2c48150b9eb9ccbfaa840cf83"
+  },
+  {
+   "name": "decode-replacement",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "687a2d67622d32333132"
+    },
+    {
+     "hex": "616263"
+    },
+    -1
+   ],
+   "output_len": 3,
+   "output_sha256": "83d544ccc223c057d2bf80d3f2a32982c32c3c0db8e2674820da5064783fb097"
+  },
+  {
+   "name": "decode-empty",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "77696e646f77732d31323531"
+    },
+    {
+     "hex": ""
+    },
+    -1
+   ],
+   "output_len": 0,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "name": "decode-at-limit",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "6c6174696e31"
+    },
+    {
+     "hex": "e9"
+    },
+    2
+   ],
+   "output_len": 2,
+   "output_sha256": "4a99557e4033c3539de2eb65472017cad5f9557f7a0625a09f1c3f6e2ba69c4c"
+  },
+  {
+   "name": "decode-past-limit",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "6c6174696e31"
+    },
+    {
+     "hex": "e9"
+    },
+    1
+   ],
+   "error": 3
+  },
+  {
+   "name": "decode-no-label",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "7574662d37"
+    },
+    {
+     "hex": "61"
+    },
+    -1
+   ],
+   "error": 1
+  },
+  {
+   "name": "decode-not-yet",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "67626b"
+    },
+    {
+     "hex": "61"
+    },
+    -1
+   ],
+   "error": 6
+  },
+  {
+   "name": "strict-reads",
+   "export": "decode_strict",
+   "args": [
+    {
+     "hex": "77696e646f77732d31323533"
+    },
+    {
+     "hex": "c1e1"
+    },
+    -1
+   ],
+   "output_len": 4,
+   "output_sha256": "ae039ecc5112365568a0c0be5484300c84caf5d21853cd27e714144aaf39d628"
+  },
+  {
+   "name": "strict-own-mark",
+   "export": "decode_strict",
+   "args": [
+    {
+     "hex": "7574662d31366c65"
+    },
+    {
+     "hex": "fffe4100"
+    },
+    -1
+   ],
+   "output_len": 1,
+   "output_sha256": "559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd"
+  },
+  {
+   "name": "strict-malformed",
+   "export": "decode_strict",
+   "args": [
+    {
+     "hex": "77696e646f77732d31323533"
+    },
+    {
+     "hex": "41aa"
+    },
+    -1
+   ],
+   "error": 2
+  },
+  {
+   "name": "strict-utf8-overlong",
+   "export": "decode_strict",
+   "args": [
+    {
+     "hex": "7574662d38"
+    },
+    {
+     "hex": "c080"
+    },
+    -1
+   ],
+   "error": 2
+  },
+  {
+   "name": "encode-cyrillic",
+   "export": "encode",
+   "args": [
+    {
+     "hex": "6b6f69382d72"
+    },
+    {
+     "hex": "d09fd180d0b8d0b2d0b5d18220e282ac"
+    },
+    -1
+   ],
+   "output_len": 14,
+   "output_sha256": "df4b4c05117cbc394a04448efb83b38180973c72b4a280ef4e92fb03b3d528cc"
+  },
+  {
+   "name": "encode-utf16-is-utf8",
+   "export": "encode",
+   "args": [
+    {
+     "hex": "7574662d31366c65"
+    },
+    {
+     "hex": "c3a9"
+    },
+    -1
+   ],
+   "output_len": 2,
+   "output_sha256": "4a99557e4033c3539de2eb65472017cad5f9557f7a0625a09f1c3f6e2ba69c4c"
+  },
+  {
+   "name": "encode-not-text",
+   "export": "encode",
+   "args": [
+    {
+     "hex": "6b6f69382d72"
+    },
+    {
+     "hex": "61ff"
+    },
+    -1
+   ],
+   "error": 5
+  },
+  {
+   "name": "encode-past-limit",
+   "export": "encode",
+   "args": [
+    {
+     "hex": "6b6f69382d72"
+    },
+    {
+     "hex": "e282ac"
+    },
+    6
+   ],
+   "error": 3
+  },
+  {
+   "name": "encode-strict",
+   "export": "encode_strict",
+   "args": [
+    {
+     "hex": "77696e646f77732d31323532"
+    },
+    {
+     "hex": "e282ac3520e2809320e2809c6f6be2809d"
+    },
+    -1
+   ],
+   "output_len": 9,
+   "output_sha256": "62e86039d711bc5d8d28c3beb4b739413d90f2aedf88d91fdcee2d9a52348589"
+  },
+  {
+   "name": "encode-strict-lacks",
+   "export": "encode_strict",
+   "args": [
+    {
+     "hex": "77696e646f77732d31323532"
+    },
+    {
+     "hex": "d0af"
+    },
+    -1
+   ],
+   "error": 4
+  },
+  {
+   "name": "name",
+   "export": "encoding_name",
+   "args": [
+    {
+     "hex": "09415343494920"
+    }
+   ],
+   "output_len": 12,
+   "output_sha256": "e232b7d1e14bb15721ca38f6dfaf7e3de4486fed67f748ee3fe968ea12edccd1"
+  },
+  {
+   "name": "name-none",
+   "export": "encoding_name",
+   "args": [
+    {
+     "hex": ""
+    }
+   ],
+   "error": 1
+  },
+  {
+   "name": "valid-all",
+   "export": "utf8_valid_up_to",
+   "args": [
+    {
+     "hex": "c3a9313233343536373839"
+    }
+   ],
+   "returns": 11
+  },
+  {
+   "name": "valid-until",
+   "export": "utf8_valid_up_to",
+   "args": [
+    {
+     "hex": "4142e282"
+    }
+   ],
+   "returns": 2
+  }
+ ]
+}

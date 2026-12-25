@@ -1,0 +1,16 @@
+-- | False bounds: encoding/buffer's `last8` one byte late, so the last eight-byte load leaves the buffer.
+
+import data/bytes as bytes
+import data/machine (eq-i64)
+import data/nat as nat
+
+last8: (b: Bytes) -> { lim: I64 | lim + 8 <= bytes/len-i64 b }
+last8 b =
+  let n = bytes/len-i64 b in
+  if 8 <= n then
+    let lim-n = nat/from-i64 n - 7 in
+    nat/to-i64 lim-n
+  else -8
+
+main: [IO] Int
+main = if eq-i64 (last8 (bytes/new 4)) (-8) then 0 else 1

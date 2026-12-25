@@ -1,0 +1,17 @@
+-- | False terminates: encoding/encode's `search` going on from the middle it has just looked at.
+
+import data/machine (eq-i64, wrapping-add-i64, wrapping-shr-i64)
+
+#[decreases(hi - lo)]
+search: I64 -> I64 -> I64 -> I64
+search c lo hi =
+  if lo < hi then
+    let mid = wrapping-shr-i64 (wrapping-add-i64 lo hi) 1 in
+    if mid == c then mid
+    else if lo <= mid && mid < hi then
+      if c < mid then search c lo mid else search c mid hi
+    else -1
+  else -1
+
+main: [IO] Int
+main = if eq-i64 (search 3 0 8) 3 then 0 else 1

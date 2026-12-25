@@ -1,0 +1,90 @@
+-- | Answers the conformance judge's questions (conformance/judge.py):
+--
+--   testee QUESTIONS > ANSWERS
+--
+-- A question is a byte for what is asked (0 decode, 1 decode-strict, 2 encode, 3 encode-strict, 4
+-- name), a byte for the label's length, three for the input's length, least first, the label and the
+-- input. An answer is a byte, 0 or the exports module's code, three for a length, and that many bytes:
+-- the answer, or for a refusal the position in digits, empty where it has none.
+--
+-- Exit status: 0 all was answered; 2 the file could not be read or ends inside a question; 64 a bad
+-- command line.
+
+import data/bytes as bytes
+import data/core (Cons, Err, Nil, None, Ok, Some)
+import data/machine (bit-or-i64, wrapping-add-i64, wrapping-shl-i64, wrapping-shr-i64)
+import data/path (from-string)
+import data/result (Result)
+import data/string as string
+import effect/fs (read)
+import effect/process (args)
+import encoding/buffer (byte-at, copy, put, room)
+import encoding/codec (
+  Malformed, NotInEncoding, NotSupported, NotText, PastLimit, Refusal, decode, decode-strict, encode, encode-strict)
+import encoding/label (Encoding, for-label, name)
+
+part: Bytes -> I64 -> I64 -> Bytes
+part b from size =
+  let out = room size in
+  let _ = copy out 0 b from (wrapping-add-i64 from size) in
+  out
+
+framed: I64 -> Bytes -> Bytes
+framed code b =
+  let n = bytes/len-i64 b in
+  let out = room (wrapping-add-i64 n 4) in
+  let _ = put out 0 code in
+  let _ = put out 1 n in
+  let _ = put out 2 (wrapping-shr-i64 n 8) in
+  let _ = put out 3 (wrapping-shr-i64 n 16) in
+  let _ = copy out 4 b 0 n in
+  out
+
+place: I64 -> Bytes
+place i = string/to-bytes (string/from-i64 i)
+
+told: Result Refusal Bytes -> Bytes
+told r = case r of
+  Ok b -> framed 0 b
+  Err e -> case e of
+    Malformed i -> framed 2 (place i)
+    PastLimit -> framed 3 (bytes/new 0)
+    NotInEncoding i -> framed 4 (place i)
+    NotText i -> framed 5 (place i)
+    NotSupported -> framed 6 (bytes/new 0)
+
+answer: I64 -> Bytes -> Bytes -> Bytes
+answer op label b = case for-label label (bytes/len-i64 label) of
+  None -> framed 1 (bytes/new 0)
+  Some e ->
+    if op == 0 then told (decode e b -1)
+    else if op == 1 then told (decode-strict e b -1)
+    else if op == 2 then told (encode e b -1)
+    else if op == 3 then told (encode-strict e b -1)
+    else framed 0 (string/to-bytes (name e))
+
+#[diverges]
+each: Bytes -> I64 -> I64 -> [IO] Int
+each b n i =
+  if i == n then 0
+  else do
+    let label-size = byte-at b (wrapping-add-i64 i 1)
+    let size = bit-or-i64 (byte-at b (wrapping-add-i64 i 2)) (bit-or-i64 (wrapping-shl-i64 (byte-at b (wrapping-add-i64 i 3)) 8) (wrapping-shl-i64 (byte-at b (wrapping-add-i64 i 4)) 16))
+    let at = wrapping-add-i64 i 5
+    let from = wrapping-add-i64 at label-size
+    let next = wrapping-add-i64 from size
+    if at <= n && at <= from && from <= next && next <= n then do
+      _ <- ioWrite (answer (byte-at b i) (part b at label-size) (part b from size))
+      each b n next
+    else 2
+
+main: [IO] Int
+main = do
+  words <- args
+  case words of
+    Ok (Cons path Nil) -> do
+      got <- read (from-string path)
+      case got of
+        Ok b -> each b (bytes/len-i64 b) 0
+        Err _ -> 2
+    _ -> 64

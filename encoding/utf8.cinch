@@ -1,0 +1,113 @@
+-- | UTF-8: which bytes are well formed, decoding with U+FFFD for what is not, and characters written
+-- one at a time. The Encoding Standard's UTF-8 decoder: a sequence that stops being well formed gives
+-- one U+FFFD for the bytes that could still have begun a character, and decoding goes on at the
+-- byte that broke it.
+
+import data/machine (bit-and-i64, bit-or-i64, wrapping-add-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
+import data/bytes (len-i64)
+import encoding/buffer (ascii8, byte-at, copy, last8, put)
+
+export sequence, valid-from, repaired-size, repair, scalar-at, scalar-width, put-scalar
+
+#[inline(always)]
+continues: I64 -> Bool
+continues c = 0x80 <= c && c <= 0xBF
+
+-- | The bytes from i, which hold a well-formed character of that many bytes, 1 to 4; or, negated, how
+-- many of them one U+FFFD stands for, 1 to 3. The end of b breaks a sequence as a wrong byte does.
+sequence: Bytes -> I64 -> { w: I64 | -3 <= w && w <= 4 }
+sequence b i =
+  let a = byte-at b i in
+  if a < 0x80 then 1
+  else if a < 0xC2 || 0xF4 < a then -1
+  else
+    let low = if a == 0xE0 then 0xA0 else if a == 0xF0 then 0x90 else 0x80 in
+    let high = if a == 0xED then 0x9F else if a == 0xF4 then 0x8F else 0xBF in
+    let c = byte-at b (wrapping-add-i64 i 1) in
+    if c < low || high < c then -1
+    else if a < 0xE0 then 2
+    else if continues (byte-at b (wrapping-add-i64 i 2)) then
+      if a < 0xF0 then 3
+      else if continues (byte-at b (wrapping-add-i64 i 3)) then 4
+      else -3
+    else -2
+
+-- | The first position from i on where b[.. n) is not well formed; n when all of it is.
+valid-from: Bytes -> I64 -> I64 -> I64
+valid-from b n i = valid-loop b (last8 b) n i
+
+#[decreases(n - i)]
+valid-loop: (b: Bytes) -> (lim: { l: I64 | l + 8 <= len-i64 b }) -> I64 -> I64 -> I64
+valid-loop b lim n i =
+  if i < n then
+    let step = if ascii8 b lim i then 8 else sequence b i in
+    let next = wrapping-add-i64 i step in
+    if i < next && next <= n then valid-loop b lim n next else i
+  else n
+
+-- | The bytes b[i .. n) takes with every malformed sequence replaced, added to size.
+#[decreases(n - i)]
+repaired-size: Bytes -> I64 -> I64 -> I64 -> I64
+repaired-size b n i size =
+  let bad = valid-from b n i in
+  let kept = wrapping-add-i64 size (wrapping-sub-i64 bad i) in
+  if bad < n then
+    let next = wrapping-sub-i64 bad (sequence b bad) in
+    if i <= bad && bad < next && next <= n then repaired-size b n next (wrapping-add-i64 kept 3) else kept
+  else kept
+
+-- | b[i .. n) written to out from o, U+FFFD for each malformed sequence.
+#[decreases(n - i)]
+repair: Bytes -> I64 -> I64 -> Bytes -> I64 -> Unit
+repair b n i out o =
+  let bad = valid-from b n i in
+  let _ = copy out o b i bad in
+  if bad < n then
+    let next = wrapping-sub-i64 bad (sequence b bad) in
+    let at = wrapping-add-i64 o (wrapping-sub-i64 bad i) in
+    let _ = put-scalar out at 0xFFFD in
+    if i <= bad && bad < next && next <= n then repair b n next out (wrapping-add-i64 at 3) else ()
+  else ()
+
+-- Characters ---------------------------------------------------------------------------------
+
+-- | The bytes a character takes: 1 to 4.
+#[inline(always)]
+scalar-width: I64 -> { w: I64 | 1 <= w && w <= 4 }
+scalar-width c = if c < 0x80 then 1 else if c < 0x800 then 2 else if c < 0x10000 then 3 else 4
+
+#[inline(always)]
+six: I64 -> I64
+six v = bit-or-i64 0x80 (bit-and-i64 v 63)
+
+-- | A character's bytes, from o.
+put-scalar: Bytes -> I64 -> I64 -> Unit
+put-scalar out o c =
+  if c < 0x80 then put out o c
+  else if c < 0x800 then
+    let _ = put out o (bit-or-i64 0xC0 (wrapping-shr-i64 c 6)) in
+    put out (wrapping-add-i64 o 1) (six c)
+  else if c < 0x10000 then
+    let _ = put out o (bit-or-i64 0xE0 (wrapping-shr-i64 c 12)) in
+    let _ = put out (wrapping-add-i64 o 1) (six (wrapping-shr-i64 c 6)) in
+    put out (wrapping-add-i64 o 2) (six c)
+  else
+    let _ = put out o (bit-or-i64 0xF0 (wrapping-shr-i64 c 18)) in
+    let _ = put out (wrapping-add-i64 o 1) (six (wrapping-shr-i64 c 12)) in
+    let _ = put out (wrapping-add-i64 o 2) (six (wrapping-shr-i64 c 6)) in
+    put out (wrapping-add-i64 o 3) (six c)
+
+-- | The character at i of well-formed text.
+scalar-at: Bytes -> I64 -> I64
+scalar-at b i =
+  let a = byte-at b i in
+  if a < 0x80 then a
+  else
+    let c = bit-and-i64 (byte-at b (wrapping-add-i64 i 1)) 63 in
+    if a < 0xE0 then bit-or-i64 (wrapping-shl-i64 (bit-and-i64 a 31) 6) c
+    else
+      let d = bit-or-i64 (wrapping-shl-i64 c 6) (bit-and-i64 (byte-at b (wrapping-add-i64 i 2)) 63) in
+      if a < 0xF0 then bit-or-i64 (wrapping-shl-i64 (bit-and-i64 a 15) 12) d
+      else
+        bit-or-i64 (wrapping-shl-i64 (bit-and-i64 a 7) 18)
+          (bit-or-i64 (wrapping-shl-i64 d 6) (bit-and-i64 (byte-at b (wrapping-add-i64 i 3)) 63))

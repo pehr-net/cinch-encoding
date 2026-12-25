@@ -1,0 +1,18 @@
+cinch-encoding
+Copyright 2026 Pehr Anderson
+
+Licensed under the Apache License, Version 2.0; see LICENSE.
+
+The tables encoding/label-data.cinch and encoding/single-byte-data.cinch are made from the data files
+of the Encoding Standard (whatwg/encoding), Copyright © WHATWG (Apple, Google, Mozilla,
+Microsoft), and are used under the BSD 3-Clause License; see LICENSE.whatwg. The library is
+written from the text of the same standard, which is licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/) and not copied here.
+
+Fetched to judge this library, and never copied into it: the web platform tests
+(web-platform-tests/wpt, BSD-3-Clause, Copyright © web-platform-tests contributors) and the Rust
+crate encoding_rs 0.8.44 (hsivonen/encoding_rs, (Apache-2.0 OR MIT) AND BSD-3-Clause, Copyright
+Mozilla Foundation).
+
+Not affiliated with or endorsed by the WHATWG, the web-platform-tests project, Mozilla, the authors
+of encoding_rs or the Cinch project.

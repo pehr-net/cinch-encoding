@@ -1,0 +1,96 @@
+-- | An encoding, found by its label and told by its name. The names and labels are the Encoding
+-- Standard's (encoding/label-data.cinch).
+
+import data/core (None, Option, Some)
+import data/machine (wrapping-add-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
+import data/nat (from-i64)
+import data/string (String, slice-bytes)
+import encoding/buffer (byte-at)
+import encoding/label-data (label-at, labels, name-at, names, owner)
+import unicode/lookup (byte, two)
+
+export Encoding, number, name, for-label, output-encoding, utf-8, utf-16be, utf-16le
+
+-- | An encoding, as its place in the standard's table: 0 UTF-8, 1 to 28 the single-byte ones,
+-- 29 GBK, 30 gb18030, 31 Big5, 32 EUC-JP, 33 ISO-2022-JP, 34 Shift_JIS, 35 EUC-KR, 36 replacement,
+-- 37 UTF-16BE, 38 UTF-16LE, 39 x-user-defined.
+data Encoding
+  | Encoding: I64 -> Encoding
+
+number: Encoding -> I64
+number e = case e of
+  Encoding n -> n
+
+utf-8: Encoding
+utf-8 = Encoding 0
+
+utf-16be: Encoding
+utf-16be = Encoding 37
+
+utf-16le: Encoding
+utf-16le = Encoding 38
+
+-- | The encoding's name, as the standard spells it.
+name: Encoding -> String
+name e =
+  let k = wrapping-shl-i64 (number e) 1 in
+  let from = two name-at k in
+  let to = two name-at (wrapping-add-i64 k 2) in
+  if 0 <= from && 0 <= to then slice-bytes names (from-i64 from) (from-i64 to) else ""
+
+-- | The encoding to write for a document read in e: UTF-8 for those nothing is written in.
+output-encoding: Encoding -> Encoding
+output-encoding e = let n = number e in if 36 <= n && n <= 38 then utf-8 else e
+
+-- | The encoding a label names, ASCII white space around it and letter case put aside.
+for-label: Bytes -> I64 -> Option Encoding
+for-label b n =
+  let from = skip b n 0 in
+  find b from (trim b from n) 0 228
+
+#[inline(always)]
+is-space: I64 -> Bool
+is-space c = c == 32 || c == 9 || c == 10 || c == 12 || c == 13
+
+#[decreases(n - i)]
+skip: Bytes -> I64 -> I64 -> I64
+skip b n i = if i < n && is-space (byte-at b i) then skip b n (wrapping-add-i64 i 1) else i
+
+#[decreases(n - from)]
+trim: Bytes -> I64 -> I64 -> I64
+trim b from n =
+  let last = wrapping-sub-i64 n 1 in
+  if from < n && is-space (byte-at b last) then trim b from last else n
+
+#[inline(always)]
+lower: I64 -> I64
+lower c = if 65 <= c && c <= 90 then wrapping-add-i64 c 32 else c
+
+-- | Where b[i .. to) stands to the label's bytes from j up to end: -1 before, 0 the same, 1 after.
+#[decreases(to - i)]
+against: Bytes -> I64 -> I64 -> I64 -> I64 -> I64
+against b i to j end =
+  if i < to then
+    if j < end then
+      let x = lower (byte-at b i) in
+      let y = byte labels j in
+      if x == y then against b (wrapping-add-i64 i 1) to (wrapping-add-i64 j 1) end
+      else if x < y then -1
+      else 1
+    else 1
+  else if j < end then -1
+  else 0
+
+-- | The encoding whose label is b[from .. to), among the labels from lo up to hi.
+#[decreases(hi - lo)]
+find: Bytes -> I64 -> I64 -> I64 -> I64 -> Option Encoding
+find b from to lo hi =
+  if lo < hi then
+    let mid = wrapping-shr-i64 (wrapping-add-i64 lo hi) 1 in
+    let k = wrapping-shl-i64 mid 1 in
+    let c = against b from to (two label-at k) (two label-at (wrapping-add-i64 k 2)) in
+    if c == 0 then Some (Encoding (byte owner mid))
+    else if lo <= mid && mid < hi then
+      if c < 0 then find b from to lo mid else find b from to (wrapping-add-i64 mid 1) hi
+    else None
+  else None

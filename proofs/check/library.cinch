@@ -1,0 +1,25 @@
+-- | The check of cinch-encoding's parser proof set (port.json "proofs"). Building it with Stage 3
+-- checks the library's modules whole: every access's bound, every partial operation's evidence and
+-- every loop's measure. Run, it exits 0 when one text is read, written and refused as it should be.
+
+import data/bytes as bytes
+import data/core (Err, None, Ok, Some)
+import encoding/buffer
+import encoding/codec (decode, decode-strict, encode)
+import encoding/decode
+import encoding/encode
+import encoding/label (for-label)
+import encoding/utf8
+
+main: [IO] Int
+main = case for-label [0x6C, 0x31] 2 of
+  None -> 1
+  Some latin1 -> case decode latin1 [0xE9] -1 of
+    Err _ -> 1
+    Ok text -> case encode latin1 text -1 of
+      Err _ -> 1
+      Ok b -> case for-label [0x75, 0x74, 0x66, 0x38] 4 of
+        None -> 1
+        Some utf8 -> case decode-strict utf8 b -1 of
+          Ok _ -> 1
+          Err _ -> if bytes/len b == 1 then 0 else 1

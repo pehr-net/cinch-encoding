@@ -1,0 +1,50 @@
+-- | Bytes read and written by I64 position: a read outside a buffer gives -1, and a write or a copy
+-- outside it does nothing, so no caller's arithmetic can leave a buffer.
+
+import data/bytes as bytes
+import data/machine (bit-and-u64, eq-u64, u8-to-i64, wrapping-i64-to-u8, wrapping-sub-i64)
+import data/nat as nat
+
+export byte-at, put, copy, room, last8, ascii8
+
+-- | The byte at i, or -1 outside b.
+#[inline(always)]
+byte-at: Bytes -> I64 -> I64
+byte-at b i = if 0 <= i && i < bytes/len-i64 b then u8-to-i64 (bytes/get-u8-at b i) else -1
+
+-- | v's low byte at i.
+#[inline(always)]
+put: Bytes -> I64 -> I64 -> Unit
+put b i v = if 0 <= i && i < bytes/len-i64 b then bytes/set-u8-at b i (wrapping-i64-to-u8 v) else ()
+
+-- | The bytes of src from `from` up to `to`, written to out from o. Nothing when either range is not
+-- one of its buffer.
+copy: Bytes -> I64 -> Bytes -> I64 -> I64 -> Unit
+copy out o src from to =
+  let size = wrapping-sub-i64 to from in
+  if 0 <= o && 0 <= from && 0 <= size then
+    let at = nat/from-i64 o in
+    let start = nat/from-i64 from in
+    let n = nat/from-i64 size in
+    if at + n <= bytes/len out && start + n <= bytes/len src then bytes/copy-range out src at start n else ()
+  else ()
+
+-- | A new buffer of n bytes; an empty one for a negative n.
+room: I64 -> Bytes
+room n = bytes/new (if 0 <= n then nat/from-i64 n else 0)
+
+-- | The last position an 8-byte load of b may start at, negative when there is none. A loop takes it
+-- once and passes it on.
+last8: (b: Bytes) -> { lim: I64 | lim + 8 <= bytes/len-i64 b }
+last8 b =
+  let n = bytes/len-i64 b in
+  if 8 <= n then
+    let lim-n = nat/from-i64 n - 8 in
+    nat/to-i64 lim-n
+  else -8
+
+-- | Whether the eight bytes from i are in b and all ASCII.
+#[inline(always)]
+ascii8: (b: Bytes) -> (lim: { l: I64 | l + 8 <= bytes/len-i64 b }) -> I64 -> Bool
+ascii8 b lim i =
+  if 0 <= i && i <= lim then eq-u64 (bit-and-u64 (bytes/load-le64-at b i) 0x8080808080808080) 0 else False

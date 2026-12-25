@@ -1,0 +1,19 @@
+-- | False terminates: encoding/decode's `size-loop` without its test that a step moves forward, over a
+-- step whose width no type states.
+
+import data/bytes as bytes
+import data/machine (eq-i64, u8-to-i64, wrapping-add-i64)
+
+step: Bytes -> I64 -> I64
+step b i = if 0 <= i && i < bytes/len-i64 b then u8-to-i64 (bytes/get-u8-at b i) else 0
+
+#[decreases(n - i)]
+size-loop: Bytes -> I64 -> I64 -> I64 -> I64
+size-loop b n i size =
+  if i < n then
+    let next = wrapping-add-i64 i (step b i) in
+    if next <= n then size-loop b n next (wrapping-add-i64 size 1) else size
+  else size
+
+main: [IO] Int
+main = if eq-i64 (size-loop (bytes/new 4) 0 0 0) 0 then 0 else 1

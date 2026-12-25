@@ -1,0 +1,98 @@
+-- | Text in the encodings of the Encoding Standard, read and written whole. Text on Cinch's side is
+-- UTF-8 bytes. The seven multi-byte East Asian encodings are found by label and refused,
+-- `NotSupported`, until they are written.
+--
+-- - `decode` is the standard's: a byte order mark says the encoding whatever the caller says, and
+--   malformed bytes become U+FFFD.
+-- - `decode-strict` is what a web page gets from a TextDecoder with `fatal`: a mark of the given
+--   encoding is dropped, any other is text, and malformed bytes are refused.
+-- - `decode-as` leaves both choices to the caller.
+-- - `encode` writes an HTML character reference for a character the encoding lacks, as a form does,
+--   and `encode-strict` refuses it.
+--
+-- Each takes the most bytes to make, any number below 0 for no limit. The answer's size is found
+-- before it is made, so a refusal by the limit makes nothing.
+
+import data/bytes (len-i64)
+import data/core (Err, Ok)
+import data/machine (wrapping-sub-i64)
+import data/result (Result)
+import encoding/buffer (byte-at)
+import encoding/decode (Reader, Unwritten, decoded, decoded-size, reader)
+import encoding/encode (encoded, encoded-size)
+import encoding/label (Encoding, number, output-encoding, utf-16be, utf-16le, utf-8)
+import encoding/utf8 (valid-from)
+
+export Refusal (..), Mark (..), decode, decode-strict, decode-as, encode, encode-strict
+
+-- | Why there is no answer. A position is a byte's, from 0, in what was given.
+data Refusal
+  | Malformed: I64 -> Refusal     -- the bytes there are not text in the encoding
+  | PastLimit: Refusal            -- the answer is longer than the caller allows
+  | NotInEncoding: I64 -> Refusal -- the character there cannot be written
+  | NotText: I64 -> Refusal       -- the text to encode is not UTF-8 there
+  | NotSupported: Refusal         -- this library does not read or write the encoding yet
+
+-- | What a byte order mark at the start does: `Decides` the encoding, `Dropped` when it is the given
+-- encoding's own, or `Kept` as the text U+FEFF.
+data Mark
+  | Decides: Mark
+  | Dropped: Mark
+  | Kept: Mark
+
+-- | The number of the encoding whose mark b starts with, -1 for none.
+marked: Bytes -> I64
+marked b =
+  let x = byte-at b 0 in
+  let y = byte-at b 1 in
+  if x == 0xEF && y == 0xBB && byte-at b 2 == 0xBF then 0
+  else if x == 0xFE && y == 0xFF then 37
+  else if x == 0xFF && y == 0xFE then 38
+  else -1
+
+decode: Encoding -> Bytes -> I64 -> Result Refusal Bytes
+decode = decode-as Decides False
+
+decode-strict: Encoding -> Bytes -> I64 -> Result Refusal Bytes
+decode-strict = decode-as Dropped True
+
+-- | Decode as the mark rule says, refusing malformed bytes when `strict`.
+decode-as: Mark -> Bool -> Encoding -> Bytes -> I64 -> Result Refusal Bytes
+decode-as mark strict given b limit =
+  let m = marked b in
+  let found = if m == 0 then utf-8 else if m == 37 then utf-16be else utf-16le in
+  let after = if m == 0 then 3 else 2 in
+  if m < 0 then from-position strict given b 0 limit
+  else case mark of
+    Decides -> from-position strict found b after limit
+    Dropped -> from-position strict given b (if m == number given then after else 0) limit
+    Kept -> from-position strict given b 0 limit
+
+from-position: Bool -> Encoding -> Bytes -> I64 -> I64 -> Result Refusal Bytes
+from-position strict e b from limit = case reader e of
+  Unwritten -> Err NotSupported
+  r ->
+    let size = decoded-size r strict b from in
+    if size < 0 then Err (Malformed (wrapping-sub-i64 (-1) size))
+    else if 0 <= limit && limit < size then Err PastLimit
+    else Ok (decoded r b from size)
+
+encode: Encoding -> Bytes -> I64 -> Result Refusal Bytes
+encode = encode-as False
+
+encode-strict: Encoding -> Bytes -> I64 -> Result Refusal Bytes
+encode-strict = encode-as True
+
+-- | Encode, into UTF-8 where the encoding is one that nothing is written in.
+encode-as: Bool -> Encoding -> Bytes -> I64 -> Result Refusal Bytes
+encode-as strict e text limit =
+  let n = len-i64 text in
+  let i = valid-from text n 0 in
+  if i < n then Err (NotText i)
+  else case reader (output-encoding e) of
+    Unwritten -> Err NotSupported
+    r ->
+      let size = encoded-size r strict text in
+      if size < 0 then Err (NotInEncoding (wrapping-sub-i64 (-1) size))
+      else if 0 <= limit && limit < size then Err PastLimit
+      else Ok (encoded r text size)

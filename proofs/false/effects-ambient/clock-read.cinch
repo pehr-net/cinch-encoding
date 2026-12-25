@@ -1,0 +1,7 @@
+-- | A false purity: a `valid-from` that reads the clock, its type unchanged.
+-- The effects keys are read from clock-read/utf8.cinch.
+import data/bytes as bytes
+import proofs/false/effects-ambient/clock-read/utf8 as changed
+
+main: [IO] Int
+main = if changed/valid-from (bytes/new 4) 4 0 == 4 then 0 else 1

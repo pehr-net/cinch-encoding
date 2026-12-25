@@ -3,34 +3,90 @@
 -- one U+FFFD for the bytes that could still have begun a character, and decoding goes on at the
 -- byte that broke it.
 
-import data/machine (bit-and-i64, bit-or-i64, wrapping-add-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
+import data/machine (
+  bit-and-i64, bit-or-i64, eq-i64, lt-i64, wrapping-add-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
 import data/bytes (len-i64)
 import encoding/buffer (ascii8, byte-at, copy, last8, put)
 
-export sequence, valid-from, repaired-size, repair, scalar-at, scalar-width, put-scalar
+export valid-from, repaired-size, repair, scalar-at, scalar-width, put-scalar
+export sequence-of, six, lead2, lead3, lead4, join2, join3, join4
+
+-- The rules for one character, over its bytes as numbers. proofs/check/characters.cinch proves that
+-- they undo each other, so they are written in the form its tactic reads: one comparison to an `if`.
+
+-- | The least and the greatest second byte after the first byte a.
+#[inline(always)]
+low: I64 -> I64
+low a = if eq-i64 a 0xE0 then 0xA0 else if eq-i64 a 0xF0 then 0x90 else 0x80
 
 #[inline(always)]
-continues: I64 -> Bool
-continues c = 0x80 <= c && c <= 0xBF
+high: I64 -> I64
+high a = if eq-i64 a 0xED then 0x9F else if eq-i64 a 0xF4 then 0x8F else 0xBF
 
--- | The bytes from i, which hold a well-formed character of that many bytes, 1 to 4; or, negated, how
--- many of them one U+FFFD stands for, 1 to 3. The end of b breaks a sequence as a wrong byte does.
-sequence: Bytes -> I64 -> { w: I64 | -3 <= w && w <= 4 }
+-- | How many of the bytes a, c, d, e are one well-formed character, 1 to 4; or, negated, how many of
+-- them one U+FFFD stands for, 1 to 3. A byte the answer does not depend on may be any number.
+#[inline(always)]
+sequence-of: I64 -> I64 -> I64 -> I64 -> I64
+sequence-of a c d e =
+  if lt-i64 a 0x80 then 1
+  else if lt-i64 a 0xC2 then -1
+  else if lt-i64 0xF4 a then -1
+  else if lt-i64 c (low a) then -1
+  else if lt-i64 (high a) c then -1
+  else if lt-i64 a 0xE0 then 2
+  else if lt-i64 d 0x80 then -2
+  else if lt-i64 0xBF d then -2
+  else if lt-i64 a 0xF0 then 3
+  else if lt-i64 e 0x80 then -3
+  else if lt-i64 0xBF e then -3
+  else 4
+
+-- | A byte after the first, holding v's low six bits; and the first byte of two, three and four.
+#[inline(always)]
+six: I64 -> I64
+six v = bit-or-i64 0x80 (bit-and-i64 v 63)
+
+#[inline(always)]
+lead2: I64 -> I64
+lead2 c = bit-or-i64 0xC0 (wrapping-shr-i64 c 6)
+
+#[inline(always)]
+lead3: I64 -> I64
+lead3 c = bit-or-i64 0xE0 (wrapping-shr-i64 c 12)
+
+#[inline(always)]
+lead4: I64 -> I64
+lead4 c = bit-or-i64 0xF0 (wrapping-shr-i64 c 18)
+
+-- | The character of a well-formed sequence of two, three and four bytes.
+#[inline(always)]
+join2: I64 -> I64 -> I64
+join2 a c = bit-or-i64 (wrapping-shl-i64 (bit-and-i64 a 31) 6) (bit-and-i64 c 63)
+
+#[inline(always)]
+join3: I64 -> I64 -> I64 -> I64
+join3 a c d =
+  bit-or-i64 (wrapping-shl-i64 (bit-and-i64 a 15) 12)
+    (bit-or-i64 (wrapping-shl-i64 (bit-and-i64 c 63) 6) (bit-and-i64 d 63))
+
+#[inline(always)]
+join4: I64 -> I64 -> I64 -> I64 -> I64
+join4 a c d e =
+  bit-or-i64 (wrapping-shl-i64 (bit-and-i64 a 7) 18)
+    (bit-or-i64 (wrapping-shl-i64 (bit-and-i64 c 63) 12)
+      (bit-or-i64 (wrapping-shl-i64 (bit-and-i64 d 63) 6) (bit-and-i64 e 63)))
+
+-- Text ---------------------------------------------------------------------------------------
+
+-- | `sequence-of` the bytes from i. The end of b breaks a sequence as a wrong byte does.
+sequence: Bytes -> I64 -> I64
 sequence b i =
   let a = byte-at b i in
   if a < 0x80 then 1
-  else if a < 0xC2 || 0xF4 < a then -1
   else
-    let low = if a == 0xE0 then 0xA0 else if a == 0xF0 then 0x90 else 0x80 in
-    let high = if a == 0xED then 0x9F else if a == 0xF4 then 0x8F else 0xBF in
-    let c = byte-at b (wrapping-add-i64 i 1) in
-    if c < low || high < c then -1
-    else if a < 0xE0 then 2
-    else if continues (byte-at b (wrapping-add-i64 i 2)) then
-      if a < 0xF0 then 3
-      else if continues (byte-at b (wrapping-add-i64 i 3)) then 4
-      else -3
-    else -2
+    let d = (if a < 0xE0 then 0 else byte-at b (wrapping-add-i64 i 2)) in
+    let e = (if a < 0xF0 then 0 else byte-at b (wrapping-add-i64 i 3)) in
+    sequence-of a (byte-at b (wrapping-add-i64 i 1)) d e
 
 -- | The first position from i on where b[.. n) is not well formed; n when all of it is.
 valid-from: Bytes -> I64 -> I64 -> I64
@@ -76,23 +132,19 @@ repair b n i out o =
 scalar-width: I64 -> { w: I64 | 1 <= w && w <= 4 }
 scalar-width c = if c < 0x80 then 1 else if c < 0x800 then 2 else if c < 0x10000 then 3 else 4
 
-#[inline(always)]
-six: I64 -> I64
-six v = bit-or-i64 0x80 (bit-and-i64 v 63)
-
 -- | A character's bytes, from o.
 put-scalar: Bytes -> I64 -> I64 -> Unit
 put-scalar out o c =
   if c < 0x80 then put out o c
   else if c < 0x800 then
-    let _ = put out o (bit-or-i64 0xC0 (wrapping-shr-i64 c 6)) in
+    let _ = put out o (lead2 c) in
     put out (wrapping-add-i64 o 1) (six c)
   else if c < 0x10000 then
-    let _ = put out o (bit-or-i64 0xE0 (wrapping-shr-i64 c 12)) in
+    let _ = put out o (lead3 c) in
     let _ = put out (wrapping-add-i64 o 1) (six (wrapping-shr-i64 c 6)) in
     put out (wrapping-add-i64 o 2) (six c)
   else
-    let _ = put out o (bit-or-i64 0xF0 (wrapping-shr-i64 c 18)) in
+    let _ = put out o (lead4 c) in
     let _ = put out (wrapping-add-i64 o 1) (six (wrapping-shr-i64 c 12)) in
     let _ = put out (wrapping-add-i64 o 2) (six (wrapping-shr-i64 c 6)) in
     put out (wrapping-add-i64 o 3) (six c)
@@ -103,11 +155,8 @@ scalar-at b i =
   let a = byte-at b i in
   if a < 0x80 then a
   else
-    let c = bit-and-i64 (byte-at b (wrapping-add-i64 i 1)) 63 in
-    if a < 0xE0 then bit-or-i64 (wrapping-shl-i64 (bit-and-i64 a 31) 6) c
+    let c = byte-at b (wrapping-add-i64 i 1) in
+    if a < 0xE0 then join2 a c
     else
-      let d = bit-or-i64 (wrapping-shl-i64 c 6) (bit-and-i64 (byte-at b (wrapping-add-i64 i 2)) 63) in
-      if a < 0xF0 then bit-or-i64 (wrapping-shl-i64 (bit-and-i64 a 15) 12) d
-      else
-        bit-or-i64 (wrapping-shl-i64 (bit-and-i64 a 7) 18)
-          (bit-or-i64 (wrapping-shl-i64 d 6) (bit-and-i64 (byte-at b (wrapping-add-i64 i 3)) 63))
+      let d = byte-at b (wrapping-add-i64 i 2) in
+      if a < 0xF0 then join3 a c d else join4 a c d (byte-at b (wrapping-add-i64 i 3))

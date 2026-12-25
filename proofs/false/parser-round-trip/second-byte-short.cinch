@@ -1,0 +1,22 @@
+-- | False round trip: `join2` keeping five bits of the second byte, not six.
+
+import data/core
+import data/machine
+
+stored: I64 -> I64
+stored v = u8-to-i64 (wrapping-i64-to-u8 v)
+
+six: I64 -> I64
+six v = bit-or-i64 0x80 (bit-and-i64 v 63)
+
+lead2: I64 -> I64
+lead2 c = bit-or-i64 0xC0 (wrapping-shr-i64 c 6)
+
+join2: I64 -> I64 -> I64
+join2 a c = bit-or-i64 (wrapping-shl-i64 (bit-and-i64 a 31) 6) (bit-and-i64 c 31)
+
+proof two-back: (c: I64) -> (lo: le-i64 0x80 c == True) -> (hi: lt-i64 c 0x800 == True) -> join2 (stored (lead2 c)) (stored (six c)) == c
+two-back c lo hi = by bv_decide
+
+main: [IO] Int
+main = 0

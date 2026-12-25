@@ -58,7 +58,7 @@
    ]
   },
   "conformance": {
-   "help": "the library's answers judged by the web platform tests, by the standard's own steps and by Python's UTF-8 decoder; the verdict into conformance/verdict.txt; reads PORT_SRC",
+   "help": "the library's answers judged by the web platform tests, by the standard's own steps and by Python's decoders; the verdict into conformance/verdict.txt; reads PORT_SRC",
    "sandbox": "build",
    "script": "steps/conformance.sh",
    "bring_back": [
@@ -176,10 +176,32 @@
    "excluded": "no reader relies on a verdict: scalar-at, which reads text already found well formed, tests every position again"
   },
   "parser/validator-matches-spec": {
-   "excluded": "tested, not proved: conformance holds every answer against the standard's own steps and the web platform tests"
+   "claim": "a UTF-8 sequence of two to four bytes that is accepted is the one way its character is written, and that character is no surrogate and at most U+10FFFF, so every overlong, surrogate, out-of-range, cut or stray sequence is refused; and in UTF-16 a half without its other half, and a unit or a pair the bytes end inside, is an error",
+   "status": "partial",
+   "tested": "how many bytes one error covers, against the standard's own steps and the web platform tests; that valid-from goes on from each accepted sequence to the next; and its test of eight ASCII bytes at a time (conformance)",
+   "check": "proofs/check/characters.cinch",
+   "proved": [
+    "encoding/buffer.cinch",
+    "encoding/utf8.cinch",
+    "encoding/decode.cinch",
+    "encoding/encode.cinch",
+    "proofs/check/characters.cinch"
+   ],
+   "false": "proofs/false/parser-validator-matches-spec"
   },
   "parser/round-trip": {
-   "excluded": "tested, not proved: conformance compares both directions with the standard's steps"
+   "claim": "a character written is the character read: for every character of UTF-8, over the numbers put-scalar stores and scalar-at joins; for every character of UTF-16, against the two halves Unicode gives it, restated in the check because the library writes no UTF-16; and for every byte of x-user-defined, both ways. No lemma is assumed",
+   "status": "partial",
+   "tested": "that the loops take these steps in order over a whole text, and that a byte stored is the byte loaded (conformance). The single-byte tables are strings, which no lemma can read: the check, when run, goes through all 27 of them, 128 entries each, and holds each to the same rule",
+   "check": "proofs/check/characters.cinch",
+   "proved": [
+    "encoding/buffer.cinch",
+    "encoding/utf8.cinch",
+    "encoding/decode.cinch",
+    "encoding/encode.cinch",
+    "proofs/check/characters.cinch"
+   ],
+   "false": "proofs/false/parser-round-trip"
   },
   "parser/non-malleable": {
    "excluded": "not so by design: malformed bytes of many kinds decode to the same U+FFFD"
@@ -204,7 +226,10 @@
     ]
    },
    "bit-vector-checker": {
-    "not_relied_on": "no claim here cites a bit-vector law"
+    "relied_on_by": [
+     "parser/round-trip",
+     "parser/validator-matches-spec"
+    ]
    },
    "sat-checker": {
     "not_relied_on": "the port has no prim body of its own"

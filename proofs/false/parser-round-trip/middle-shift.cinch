@@ -1,0 +1,24 @@
+-- | False round trip: `join3` with its second byte five places up, not six.
+
+import data/core
+import data/machine
+
+stored: I64 -> I64
+stored v = u8-to-i64 (wrapping-i64-to-u8 v)
+
+six: I64 -> I64
+six v = bit-or-i64 0x80 (bit-and-i64 v 63)
+
+lead3: I64 -> I64
+lead3 c = bit-or-i64 0xE0 (wrapping-shr-i64 c 12)
+
+join3: I64 -> I64 -> I64 -> I64
+join3 a c d =
+  bit-or-i64 (wrapping-shl-i64 (bit-and-i64 a 15) 12)
+    (bit-or-i64 (wrapping-shl-i64 (bit-and-i64 c 63) 5) (bit-and-i64 d 63))
+
+proof three-back: (c: I64) -> (lo: le-i64 0x800 c == True) -> (hi: lt-i64 c 0x10000 == True) -> join3 (stored (lead3 c)) (stored (six (wrapping-shr-i64 c 6))) (stored (six c)) == c
+three-back c lo hi = by bv_decide
+
+main: [IO] Int
+main = 0

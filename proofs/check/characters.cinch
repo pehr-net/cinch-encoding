@@ -1,0 +1,190 @@
+-- | The check of cinch-encoding's parser/round-trip and its refusals (port.json "proofs"), over the
+-- functions encoding/utf8, encoding/decode and encoding/encode call for each character. Building it
+-- discharges every lemma below, each over all the numbers its hypotheses allow, or fails.
+--
+-- - `*-back`: a character written is the character read.
+-- - `*-only`: bytes that are accepted are the bytes some character is written as, and that character is
+--   one Unicode allows. So every other sequence is refused: overlong forms, surrogates, characters past
+--   U+10FFFF, and cut or stray bytes.
+--
+-- What links them to whole texts, that the loops take these steps in order and that a byte stored is the
+-- byte loaded, is by construction and tested (conformance). Run, it holds every entry of the
+-- single-byte tables to the same rule, which no lemma can read, and exits 0 when each byte that has a
+-- character is the byte that character is written as, and each other byte is refused.
+
+import data/core
+import data/machine (bit-and-i64, wrapping-add-i64, wrapping-shr-i64, wrapping-sub-i64)
+import encoding/decode (
+  Single, bad, character, good, malformed, point, taken, unit-of, unit-step, user-byte, user-character)
+import encoding/encode (byte-of)
+import encoding/utf8 (join2, join3, join4, lead2, lead3, lead4, sequence-of, six)
+
+-- | v stored as a byte and loaded again.
+stored: I64 -> I64
+stored v = u8-to-i64 (wrapping-i64-to-u8 v)
+
+-- UTF-8: what is written is read -------------------------------------------------------------
+
+proof one-back: (c: I64) -> (x: I64) -> (y: I64) -> (z: I64) -> (hi: lt-i64 c 0x80 == True) -> sequence-of c x y z == 1
+one-back c x y z hi = by bv_decide
+
+proof two-accepted: (c: I64) -> (y: I64) -> (z: I64) -> (lo: le-i64 0x80 c == True) -> (hi: lt-i64 c 0x800 == True) -> sequence-of (stored (lead2 c)) (stored (six c)) y z == 2
+two-accepted c y z lo hi = by bv_decide
+
+proof two-back: (c: I64) -> (lo: le-i64 0x80 c == True) -> (hi: lt-i64 c 0x800 == True) -> join2 (stored (lead2 c)) (stored (six c)) == c
+two-back c lo hi = by bv_decide
+
+proof three-accepted-low: (c: I64) -> (z: I64) -> (lo: le-i64 0x800 c == True) -> (hi: lt-i64 c 0xD800 == True) -> sequence-of (stored (lead3 c)) (stored (six (wrapping-shr-i64 c 6))) (stored (six c)) z == 3
+three-accepted-low c z lo hi = by bv_decide
+
+proof three-accepted-high: (c: I64) -> (z: I64) -> (lo: le-i64 0xE000 c == True) -> (hi: lt-i64 c 0x10000 == True) -> sequence-of (stored (lead3 c)) (stored (six (wrapping-shr-i64 c 6))) (stored (six c)) z == 3
+three-accepted-high c z lo hi = by bv_decide
+
+proof three-back: (c: I64) -> (lo: le-i64 0x800 c == True) -> (hi: lt-i64 c 0x10000 == True) -> join3 (stored (lead3 c)) (stored (six (wrapping-shr-i64 c 6))) (stored (six c)) == c
+three-back c lo hi = by bv_decide
+
+proof four-accepted: (c: I64) -> (lo: le-i64 0x10000 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> sequence-of (stored (lead4 c)) (stored (six (wrapping-shr-i64 c 12))) (stored (six (wrapping-shr-i64 c 6))) (stored (six c)) == 4
+four-accepted c lo hi = by bv_decide
+
+proof four-back: (c: I64) -> (lo: le-i64 0x10000 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> join4 (stored (lead4 c)) (stored (six (wrapping-shr-i64 c 12))) (stored (six (wrapping-shr-i64 c 6))) (stored (six c)) == c
+four-back c lo hi = by bv_decide
+
+-- UTF-8: only what would be written is accepted ------------------------------------------------
+
+-- | 1 when c is a surrogate, which is no character.
+surrogate: I64 -> I64
+surrogate c = if lt-i64 c 0xD800 then 0 else if lt-i64 0xDFFF c then 0 else 1
+
+proof two-only-first: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 2 == True) -> lead2 (join2 a c) == a
+two-only-first a c d e ok = by bv_decide
+
+proof two-only-second: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 2 == True) -> six (join2 a c) == c
+two-only-second a c d e ok = by bv_decide
+
+proof two-only-from: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 2 == True) -> le-i64 0x80 (join2 a c) == True
+two-only-from a c d e ok = by bv_decide
+
+proof two-only-to: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 2 == True) -> lt-i64 (join2 a c) 0x800 == True
+two-only-to a c d e ok = by bv_decide
+
+proof three-only-first: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 3 == True) -> lead3 (join3 a c d) == a
+three-only-first a c d e ok = by bv_decide
+
+proof three-only-second: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 3 == True) -> six (wrapping-shr-i64 (join3 a c d) 6) == c
+three-only-second a c d e ok = by bv_decide
+
+proof three-only-third: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 3 == True) -> six (join3 a c d) == d
+three-only-third a c d e ok = by bv_decide
+
+proof three-only-from: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 3 == True) -> le-i64 0x800 (join3 a c d) == True
+three-only-from a c d e ok = by bv_decide
+
+proof three-only-to: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 3 == True) -> lt-i64 (join3 a c d) 0x10000 == True
+three-only-to a c d e ok = by bv_decide
+
+proof three-only-scalar: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 3 == True) -> surrogate (join3 a c d) == 0
+three-only-scalar a c d e ok = by bv_decide
+
+proof four-only-first: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 4 == True) -> lead4 (join4 a c d e) == a
+four-only-first a c d e ok = by bv_decide
+
+proof four-only-second: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 4 == True) -> six (wrapping-shr-i64 (join4 a c d e) 12) == c
+four-only-second a c d e ok = by bv_decide
+
+proof four-only-third: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 4 == True) -> six (wrapping-shr-i64 (join4 a c d e) 6) == d
+four-only-third a c d e ok = by bv_decide
+
+proof four-only-fourth: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 4 == True) -> six (join4 a c d e) == e
+four-only-fourth a c d e ok = by bv_decide
+
+proof four-only-from: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 4 == True) -> le-i64 0x10000 (join4 a c d e) == True
+four-only-from a c d e ok = by bv_decide
+
+proof four-only-to: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 4 == True) -> le-i64 (join4 a c d e) 0x10FFFF == True
+four-only-to a c d e ok = by bv_decide
+
+-- A step's three parts -------------------------------------------------------------------------
+
+proof step-taken: (w: I64) -> (c: I64) -> (w-lo: le-i64 0 w == True) -> (w-hi: le-i64 w 0x7FFFFFFFFF == True) -> (lo: le-i64 0 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> taken (good w c) == w
+step-taken w c w-lo w-hi lo hi = by bv_decide
+
+proof step-character: (w: I64) -> (c: I64) -> (lo: le-i64 0 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> character (good w c) == c
+step-character w c lo hi = by bv_decide
+
+proof step-well-formed: (w: I64) -> (c: I64) -> (lo: le-i64 0 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> malformed (good w c) == 0
+step-well-formed w c lo hi = by bv_decide
+
+proof error-taken: (w: I64) -> (w-lo: le-i64 0 w == True) -> (w-hi: le-i64 w 0x7FFFFFFFFF == True) -> taken (bad w) == w
+error-taken w w-lo w-hi = by bv_decide
+
+proof error-character: (w: I64) -> character (bad w) == 0xFFFD
+error-character w = by bv_decide
+
+proof error-malformed: (w: I64) -> malformed (bad w) == 0x200000
+error-malformed w = by bv_decide
+
+-- UTF-16 ---------------------------------------------------------------------------------------
+-- The library writes no UTF-16, as the standard has it, so `first-half` and `second-half` restate how
+-- Unicode writes a character past U+FFFF.
+
+first-half: I64 -> I64
+first-half c = wrapping-add-i64 0xD800 (wrapping-shr-i64 (wrapping-sub-i64 c 0x10000) 10)
+
+second-half: I64 -> I64
+second-half c = wrapping-add-i64 0xDC00 (bit-and-i64 (wrapping-sub-i64 c 0x10000) 0x3FF)
+
+proof unit-back: (u: I64) -> (lo: le-i64 0 u == True) -> (hi: le-i64 u 0xFFFF == True) -> unit-of (stored (wrapping-shr-i64 u 8)) (stored u) == u
+unit-back u lo hi = by bv_decide
+
+proof unit-low-back: (c: I64) -> (v: I64) -> (left: I64) -> (lo: le-i64 0 c == True) -> (hi: lt-i64 c 0xD800 == True) -> unit-step c v left == good 2 c
+unit-low-back c v left lo hi = by bv_decide
+
+proof unit-high-back: (c: I64) -> (v: I64) -> (left: I64) -> (lo: le-i64 0xE000 c == True) -> (hi: le-i64 c 0xFFFF == True) -> unit-step c v left == good 2 c
+unit-high-back c v left lo hi = by bv_decide
+
+proof pair-back: (c: I64) -> (left: I64) -> (lo: le-i64 0x10000 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> unit-step (first-half c) (second-half c) left == good 4 c
+pair-back c left lo hi = by bv_decide
+
+proof second-alone-refused: (u: I64) -> (v: I64) -> (left: I64) -> (lo: le-i64 0xDC00 u == True) -> (hi: le-i64 u 0xDFFF == True) -> unit-step u v left == bad 2
+second-alone-refused u v left lo hi = by bv_decide
+
+proof first-alone-refused: (u: I64) -> (v: I64) -> (left: I64) -> (lo: le-i64 0xD800 u == True) -> (hi: le-i64 u 0xDBFF == True) -> (v-lo: le-i64 0 v == True) -> (v-hi: lt-i64 v 0xDC00 == True) -> unit-step u v left == bad 2
+first-alone-refused u v left lo hi v-lo v-hi = by bv_decide
+
+proof first-before-other-refused: (u: I64) -> (v: I64) -> (left: I64) -> (lo: le-i64 0xD800 u == True) -> (hi: le-i64 u 0xDBFF == True) -> (v-lo: lt-i64 0xDFFF v == True) -> unit-step u v left == bad 2
+first-before-other-refused u v left lo hi v-lo = by bv_decide
+
+proof cut-unit-refused: (u: I64) -> (v: I64) -> (left: I64) -> (none: lt-i64 u 0 == True) -> unit-step u v left == bad left
+cut-unit-refused u v left none = by bv_decide
+
+proof cut-pair-refused: (u: I64) -> (v: I64) -> (left: I64) -> (lo: le-i64 0xD800 u == True) -> (hi: le-i64 u 0xDBFF == True) -> (none: lt-i64 v 0 == True) -> unit-step u v left == bad left
+cut-pair-refused u v left lo hi none = by bv_decide
+
+-- x-user-defined -------------------------------------------------------------------------------
+
+proof user-back: (a: I64) -> (lo: le-i64 0 a == True) -> (hi: le-i64 a 0xFF == True) -> user-byte (user-character a) == a
+user-back a lo hi = by bv_decide
+
+proof user-only: (c: I64) -> (lo: le-i64 0 c == True) -> (some: le-i64 0 (user-byte c) == True) -> user-character (user-byte c) == c
+user-only c lo some = by bv_decide
+
+-- The single-byte tables -----------------------------------------------------------------------
+
+-- | How many entries from j on of table k break the rule: with a character, that it is written as
+-- another byte or none.
+#[decreases(128 - j)]
+broken: I64 -> I64 -> I64 -> I64
+broken k j count =
+  if 0 <= j && j < 128 then
+    let c = point k j in
+    let wrong = (if c == 0 then 0 else if byte-of (Single k) c == wrapping-add-i64 0x80 j then 0 else 1) in
+    broken k (wrapping-add-i64 j 1) (wrapping-add-i64 count wrong)
+  else count
+
+#[decreases(27 - k)]
+tables: I64 -> I64 -> I64
+tables k count =
+  if 0 <= k && k < 27 then tables (wrapping-add-i64 k 1) (broken k 0 count) else count
+
+main: [IO] Int
+main = if tables 0 0 == 0 then 0 else 1

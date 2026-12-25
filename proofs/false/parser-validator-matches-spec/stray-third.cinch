@@ -1,0 +1,38 @@
+-- | False refusal: `sequence-of` not testing the third byte from above.
+
+import data/core
+import data/machine
+
+low: I64 -> I64
+low a = if eq-i64 a 0xE0 then 0xA0 else if eq-i64 a 0xF0 then 0x90 else 0x80
+
+high: I64 -> I64
+high a = if eq-i64 a 0xED then 0x9F else if eq-i64 a 0xF4 then 0x8F else 0xBF
+
+sequence-of: I64 -> I64 -> I64 -> I64 -> I64
+sequence-of a c d e =
+  if lt-i64 a 0x80 then 1
+  else if lt-i64 a 0xC2 then -1
+  else if lt-i64 0xF4 a then -1
+  else if lt-i64 c (low a) then -1
+  else if lt-i64 (high a) c then -1
+  else if lt-i64 a 0xE0 then 2
+  else if lt-i64 d 0x80 then -2
+  else if lt-i64 a 0xF0 then 3
+  else if lt-i64 e 0x80 then -3
+  else if lt-i64 0xBF e then -3
+  else 4
+
+six: I64 -> I64
+six v = bit-or-i64 0x80 (bit-and-i64 v 63)
+
+join3: I64 -> I64 -> I64 -> I64
+join3 a c d =
+  bit-or-i64 (wrapping-shl-i64 (bit-and-i64 a 15) 12)
+    (bit-or-i64 (wrapping-shl-i64 (bit-and-i64 c 63) 6) (bit-and-i64 d 63))
+
+proof three-only-third: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 3 == True) -> six (join3 a c d) == d
+three-only-third a c d e ok = by bv_decide
+
+main: [IO] Int
+main = 0

@@ -11,7 +11,10 @@ SRC holds the fetched upstreams. Three judges:
 - b. The standard, as a program: its decoders' and encoders' own steps, a byte at a time over a
   queue, with its index files. It answers every question. It is written from the text, shares
   nothing with the library or tools/tables.py, and is slow.
-- c. Python's own UTF-8 decoder, on the UTF-8 questions; it follows the same rule for U+FFFD.
+- c. Python's own decoders. Its UTF-8 one follows the same rule for U+FFFD. Its single-byte tables
+  come from other sources than the standard's (Unicode's mapping files), where a's and b's are the
+  library's own source again; PYTHON_OTHERWISE lists each character on which they differ, and a byte
+  Python leaves without one is the C1 control of its number.
 
 The questions: a's cases; every string of up to two bytes, and every string of three and four over
 the bytes where UTF-8's rules change; every pair and many triples of the 16-bit units where UTF-16's do, cut
@@ -32,6 +35,13 @@ from pathlib import Path
 DECODE, STRICT, ENCODE, ENCODE_STRICT, NAME = range(5)
 UNREAD = {'GBK', 'gb18030', 'Big5', 'EUC-JP', 'ISO-2022-JP', 'Shift_JIS', 'EUC-KR'}
 MARKS = {'UTF-8': b'\xef\xbb\xbf', 'UTF-16BE': b'\xfe\xff', 'UTF-16LE': b'\xff\xfe'}
+
+
+# Python's name for an encoding where it has another, and the bytes it reads otherwise: the standard's
+# KOI8-U has the Belarusian letter short U where Python's has two box lines, and its windows-1255 the
+# point holam haser for vav, which Python's leaves out.
+PYTHON_NAMES = {'macintosh': 'mac_roman', 'x-mac-cyrillic': 'mac_cyrillic', 'windows-874': 'cp874', 'ISO-8859-8-I': 'iso-8859-8'}
+PYTHON_OTHERWISE = {('KOI8-U', 0xAE): '\u045E', ('KOI8-U', 0xBE): '\u040E', ('windows-1255', 0xCA): '\u05BA'}
 
 
 class Malformed(Exception):
@@ -302,7 +312,8 @@ def questions(src):
         for b in range(256):
             yield DECODE, name.encode(), bytes([b])
             yield STRICT, name.encode(), bytes([b])
-    letters = [chr(c) for c in [*range(0xD800), *range(0xE000, 0x10000), *range(0x10000, 0x110000, 997), 0x10FFFF]]
+    letters = [chr(c) for c in [*range(0xD800), *range(0xE000, 0x10000), *range(0x10000, 0x110000, 997), 99999, 100000, 999999, 1000000,
+                                0x10FFFF]]
     for name in writers:
         for k in range(0, len(letters), 500):
             yield ENCODE, name.encode(), ''.join(letters[k:k + 500]).encode()
@@ -348,6 +359,14 @@ def records(data, head):
         i += n
 
 
+def python_single(name, byte):
+    """Python's character for a byte, corrected by PYTHON_OTHERWISE; U+FFFD for none."""
+    if (name, byte) in PYTHON_OTHERWISE:
+        return PYTHON_OTHERWISE[name, byte]
+    text = bytes([byte]).decode(PYTHON_NAMES.get(name, name), 'replace')
+    return chr(byte) if text == '\uFFFD' and 0x80 <= byte < 0xA0 else text
+
+
 def judge(src, asked, ours, crate):
     standard = Standard(src / 'whatwg')
     asked, ours = list(records(asked, 2)), [(code, b) for code, _, b in records(ours, 1)]
@@ -383,11 +402,13 @@ def judge(src, asked, ours, crate):
                 last = data[i:i + 4]
                 check('the place', k, before and any(standard.answer(STRICT, label, (mark if start else b'') + last[:n])[0] == 2 for n in range(1, 5)), 'the first fault')
             else:
-                text = body[i:].decode()
+                text = body[i:].decode('utf-8', 'replace')
                 check('the place', k, standard.answer(op, label, body[:i])[0] == 0 and standard.answer(op, label, text[:1].encode())[0] == 4, 'the first fault')
         if op == DECODE and standard.get(label) == 'UTF-8' and not data.startswith((b'\xff\xfe', b'\xfe\xff')):
             rest = data.removeprefix(MARKS['UTF-8'])
             check('Python', k, got == (0, rest.decode('utf-8', 'replace').encode()), 'its answer')
+        if op == DECODE and len(data) == 1 and standard.get(label) in standard.single:
+            check("Python's single-byte tables", k, got == (0, python_single(standard.get(label), data[0]).encode()), 'its answer')
         if crate:
             check('encoding_rs', k, crate[k][0] == got[0] and (got[0] != 0 or crate[k][1] == got[1]), (crate[k][0], crate[k][1][:60]))
     for what in [w for w in count if isinstance(w, str)]:

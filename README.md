@@ -20,16 +20,33 @@ The library is `encoding/codec`: `decode`, `decode-strict`, `encode` and `encode
 bytes, with UTF-8 as the text. Rust and Python call it through `cinch-encoding.cinch`
 ([the package's page](docs/package-readme.md)).
 
-## What is claimed, and what is tested
+## What is proved, and what is tested
 
-Three claims about reading are stated in port.json: every access is in bounds, no input traps, and
-every loop ends; and three about effects: the library does no input or output and calls no C. None
-has been checked yet.
+**Nothing has been checked by Cinch yet.** These are the claims stated in port.json, each with
+programs that break it and must be refused:
 
-That the answers are right is tested, not proved. The `conformance` step asks the library about
-110,000 questions and judges them three ways: the web platform tests' own cases, the standard's
-steps run as a program, and Python's UTF-8 decoder. The same judge has passed the algorithm in a
-Python copy, which says nothing about the compiled library.
+- **Round trip**, for each character: what UTF-8 writes is read back as the same character, and so are the two
+  halves of a UTF-16 character and every byte of x-user-defined.
+- **Refusal**, for each character: UTF-8 bytes that are accepted are the one way their character is
+  written, and it is a character Unicode allows. So overlong forms, surrogates, characters past U+10FFFF
+  and cut or stray bytes are all refused. In UTF-16, half a character alone is an error.
+- **Reading is safe:** every access is in bounds, no input traps, every loop ends.
+- **No effects:** the library does no input or output and calls no C.
+
+Tested, and not proved: that the loops take the proved steps in order over a whole text; how many bytes one
+U+FFFD stands for; labels and byte order marks; and the single-byte tables, where a program goes through every
+entry.
+
+The `conformance` step asks the library about 110,000 questions. Its judges:
+
+- the web platform tests' own cases, and the standard's steps run as a program. For the rules (errors, marks, U+FFFD)
+  these are a real check. For the single-byte tables they only show faithful copying, since their answers come
+  from the same index files;
+- Python's decoders, whose tables have another source. They differ from the standard's in three characters:
+  KOI8-U's AE and BE, and windows-1255's CA. Python also leaves some bytes from 80 to 9F undefined,
+  where the standard gives the control character of that number.
+
+A Python copy of the algorithm has passed all of them. That says nothing about the compiled library.
 
 ## Tables
 

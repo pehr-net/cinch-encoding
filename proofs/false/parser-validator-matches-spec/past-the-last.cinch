@@ -1,0 +1,37 @@
+-- | False refusal: `high` without its rule for F4, so characters past U+10FFFF are accepted.
+
+import data/core
+import data/machine
+
+low: I64 -> I64
+low a = if eq-i64 a 0xE0 then 0xA0 else if eq-i64 a 0xF0 then 0x90 else 0x80
+
+high: I64 -> I64
+high a = if eq-i64 a 0xED then 0x9F else 0xBF
+
+sequence-of: I64 -> I64 -> I64 -> I64 -> I64
+sequence-of a c d e =
+  if lt-i64 a 0x80 then 1
+  else if lt-i64 a 0xC2 then -1
+  else if lt-i64 0xF4 a then -1
+  else if lt-i64 c (low a) then -1
+  else if lt-i64 (high a) c then -1
+  else if lt-i64 a 0xE0 then 2
+  else if lt-i64 d 0x80 then -2
+  else if lt-i64 0xBF d then -2
+  else if lt-i64 a 0xF0 then 3
+  else if lt-i64 e 0x80 then -3
+  else if lt-i64 0xBF e then -3
+  else 4
+
+join4: I64 -> I64 -> I64 -> I64 -> I64
+join4 a c d e =
+  bit-or-i64 (wrapping-shl-i64 (bit-and-i64 a 7) 18)
+    (bit-or-i64 (wrapping-shl-i64 (bit-and-i64 c 63) 12)
+      (bit-or-i64 (wrapping-shl-i64 (bit-and-i64 d 63) 6) (bit-and-i64 e 63)))
+
+proof four-only-to: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 4 == True) -> le-i64 (join4 a c d e) 0x10FFFF == True
+four-only-to a c d e ok = by bv_decide
+
+main: [IO] Int
+main = 0

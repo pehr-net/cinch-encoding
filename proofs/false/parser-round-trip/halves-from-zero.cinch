@@ -1,0 +1,33 @@
+-- | False round trip: `unit-step` joining two halves without adding 0x10000.
+
+import data/core
+import data/machine
+
+good: I64 -> I64 -> I64
+good width c = bit-or-i64 (wrapping-shl-i64 width 24) c
+
+bad: I64 -> I64
+bad width = bit-or-i64 (wrapping-shl-i64 width 24) 0x20FFFD
+
+unit-step: I64 -> I64 -> I64 -> I64
+unit-step u v left =
+  if lt-i64 u 0 then bad left
+  else if lt-i64 u 0xD800 then good 2 u
+  else if lt-i64 0xDFFF u then good 2 u
+  else if lt-i64 0xDBFF u then bad 2
+  else if lt-i64 v 0 then bad left
+  else if lt-i64 v 0xDC00 then bad 2
+  else if lt-i64 0xDFFF v then bad 2
+  else good 4 (wrapping-add-i64 0 (bit-or-i64 (wrapping-shl-i64 (bit-and-i64 u 0x3FF) 10) (bit-and-i64 v 0x3FF)))
+
+first-half: I64 -> I64
+first-half c = wrapping-add-i64 0xD800 (wrapping-shr-i64 (wrapping-sub-i64 c 0x10000) 10)
+
+second-half: I64 -> I64
+second-half c = wrapping-add-i64 0xDC00 (bit-and-i64 (wrapping-sub-i64 c 0x10000) 0x3FF)
+
+proof pair-back: (c: I64) -> (left: I64) -> (lo: le-i64 0x10000 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> unit-step (first-half c) (second-half c) left == good 4 c
+pair-back c left lo hi = by bv_decide
+
+main: [IO] Int
+main = 0

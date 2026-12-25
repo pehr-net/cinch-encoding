@@ -64,7 +64,7 @@ skip b n i = if i < n && is-space (byte-at b i) then skip b n (wrapping-add-i64 
 trim: Bytes -> I64 -> I64 -> I64
 trim b from n =
   let last = wrapping-sub-i64 n 1 in
-  if from < n && is-space (byte-at b last) then trim b from last else n
+  if from <= last && last < n && is-space (byte-at b last) then trim b from last else n
 
 #[inline(always)]
 lower: I64 -> I64

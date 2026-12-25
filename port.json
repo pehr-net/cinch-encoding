@@ -175,7 +175,7 @@
    "false": "proofs/false/effects-foreign"
   },
   "effects/bounded-writes": {
-   "excluded": "not stated: read from the source, every write goes into a buffer the library has just made, but an interface does not say which Bytes a function writes into (cinch-patch-series friction 83)"
+   "excluded": "not stated: read from the source, every write goes into a buffer the library has just made, but an interface does not say which Bytes a function writes into"
   },
   "effects/stable-input": {
    "excluded": "not stated: a caller must leave the bytes unchanged during a call"
@@ -356,7 +356,7 @@
      "parser/no-fault"
     ],
     "tested": "texts of 3 MB decoded and encoded, whole and with the last byte malformed (conformance), and the check's loop over all 1,112,064 characters",
-    "note": "the stack size of those runs was not looked up"
+    "note": "the 3 MB texts of the conformance run are read on 2 MiB of stack; the stack size of the other runs was not looked up"
    },
    "platform": {
     "assumed": "64-bit Linux",

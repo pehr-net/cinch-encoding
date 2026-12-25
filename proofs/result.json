@@ -1,0 +1,299 @@
+{
+ "date": "2026-12-25T05:20:45-0600",
+ "port_commit": "c2a5a4b4f-dirty",
+ "machine": "cinchb",
+ "opt": 2,
+ "compiler": {
+  "name": "Cinch Stage 3",
+  "upstream_rev": "dd48b48474aad47897522d8d913bd199ddaefb62",
+  "upstream_date": "2026-12-24",
+  "patches": [],
+  "tree_diff_sha256": null,
+  "stage3_sha256": "34daddd195625ed613a2c95cbb310ffd1e82a20e470bc2080ffb42f0abe835b3",
+  "driver_sha256": "dab820ae9922a55e4379c0da7065dc1acdbc0624f1ecfbd74b5f62556c5c4d03",
+  "driver_key": "209eba4a4ccb12fb",
+  "target": "x86_64-pc-linux-gnu",
+  "llvm": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "os": "Ubuntu 26.04.1 LTS"
+ },
+ "claims": {
+  "effects/pure-core": {
+   "claim": "no export of the library's modules has an effect in its type, and the source of every module they reach, the standard library apart, holds no foreign import, no prim and no axiom",
+   "entry": "main.cinch",
+   "surface": [
+    "encoding/buffer.cinch",
+    "encoding/utf8.cinch",
+    "encoding/label.cinch",
+    "encoding/step.cinch",
+    "encoding/east.cinch",
+    "encoding/iso2022jp.cinch",
+    "encoding/reference.cinch",
+    "encoding/decode.cinch",
+    "encoding/encode.cinch",
+    "encoding/codec.cinch"
+   ],
+   "foreign": null,
+   "trusts": null,
+   "outcome": "proved",
+   "reasons": [],
+   "files": {
+    "encoding/big5-data.cinch": "bd0d930a2460d15c4bcdd694ae2e26b25994f5ec",
+    "encoding/buffer.cinch": "9bd30cb13205be6ed197f057c0881bcf3109f169",
+    "encoding/codec.cinch": "c5eb6d35fbcee2789bd503600e4257fa5d027d8c",
+    "encoding/decode.cinch": "1c1c6e47fe8304d7fe4093551c361b7046f14bca",
+    "encoding/east.cinch": "3df4fda64c16f6049822e29857bb8e1732197a74",
+    "encoding/encode.cinch": "3f1c0222295e758c9d967eefaf996266d60785d8",
+    "encoding/euc-kr-data.cinch": "846d752ac0023bc6b397d235542f0543e6d71aca",
+    "encoding/gb18030-data.cinch": "5d07b77e99ef074328639fe3dd369c92e88f4681",
+    "encoding/iso2022jp.cinch": "df3d56e04265160a7ec078fc248a9b689bb7e769",
+    "encoding/jis0208-data.cinch": "8558099e02d30acc062431fab2f3b71bc1cda4ed",
+    "encoding/jis0212-data.cinch": "dc4c8c4cdd99a96c22dc4822a89d2bc7f7b4ce95",
+    "encoding/label-data.cinch": "e296c0abd5b44bbcbee21dad4d255f4f228d7b1d",
+    "encoding/label.cinch": "de30e317db6d50ed9f53794ce23713686ddf973c",
+    "encoding/reference.cinch": "1d5fb4538f665bbbe5d20a2a821d47d9a669ebb9",
+    "encoding/single-byte-data.cinch": "d67260db8810e8f4e4a0f071a177a1938d6f2898",
+    "encoding/step.cinch": "ec972246869ceca53fb22a500c7e35a170a8e4af",
+    "encoding/utf8.cinch": "094193f053dce7d8d0c618c6aa3846930a42022b",
+    "main.cinch": "ee32537db6d9b52b06e8ac1d1613b02466b62b9b",
+    "proofs/false/effects-ambient/clock-read.cinch": "33eb08308cb01c91d50896a1b64336f2e31519ce",
+    "proofs/false/effects-ambient/clock-read/utf8.cinch": "d0462cef32ba08dffa36954d3fb661129406ae66"
+   },
+   "false": {
+    "proofs/false/effects-ambient/clock-read.cinch": "refused"
+   }
+  },
+  "effects/capability-only": {
+   "claim": "no export of the library's modules does input or output, so none reaches a network, file, clock, environment or random source",
+   "entry": "main.cinch",
+   "surface": [
+    "encoding/buffer.cinch",
+    "encoding/utf8.cinch",
+    "encoding/label.cinch",
+    "encoding/step.cinch",
+    "encoding/east.cinch",
+    "encoding/iso2022jp.cinch",
+    "encoding/reference.cinch",
+    "encoding/decode.cinch",
+    "encoding/encode.cinch",
+    "encoding/codec.cinch"
+   ],
+   "foreign": null,
+   "trusts": null,
+   "outcome": "proved",
+   "reasons": [],
+   "files": {
+    "encoding/big5-data.cinch": "bd0d930a2460d15c4bcdd694ae2e26b25994f5ec",
+    "encoding/buffer.cinch": "9bd30cb13205be6ed197f057c0881bcf3109f169",
+    "encoding/codec.cinch": "c5eb6d35fbcee2789bd503600e4257fa5d027d8c",
+    "encoding/decode.cinch": "1c1c6e47fe8304d7fe4093551c361b7046f14bca",
+    "encoding/east.cinch": "3df4fda64c16f6049822e29857bb8e1732197a74",
+    "encoding/encode.cinch": "3f1c0222295e758c9d967eefaf996266d60785d8",
+    "encoding/euc-kr-data.cinch": "846d752ac0023bc6b397d235542f0543e6d71aca",
+    "encoding/gb18030-data.cinch": "5d07b77e99ef074328639fe3dd369c92e88f4681",
+    "encoding/iso2022jp.cinch": "df3d56e04265160a7ec078fc248a9b689bb7e769",
+    "encoding/jis0208-data.cinch": "8558099e02d30acc062431fab2f3b71bc1cda4ed",
+    "encoding/jis0212-data.cinch": "dc4c8c4cdd99a96c22dc4822a89d2bc7f7b4ce95",
+    "encoding/label-data.cinch": "e296c0abd5b44bbcbee21dad4d255f4f228d7b1d",
+    "encoding/label.cinch": "de30e317db6d50ed9f53794ce23713686ddf973c",
+    "encoding/reference.cinch": "1d5fb4538f665bbbe5d20a2a821d47d9a669ebb9",
+    "encoding/single-byte-data.cinch": "d67260db8810e8f4e4a0f071a177a1938d6f2898",
+    "encoding/step.cinch": "ec972246869ceca53fb22a500c7e35a170a8e4af",
+    "encoding/utf8.cinch": "094193f053dce7d8d0c618c6aa3846930a42022b",
+    "main.cinch": "ee32537db6d9b52b06e8ac1d1613b02466b62b9b",
+    "proofs/false/effects-ambient/clock-read.cinch": "33eb08308cb01c91d50896a1b64336f2e31519ce",
+    "proofs/false/effects-ambient/clock-read/utf8.cinch": "d0462cef32ba08dffa36954d3fb661129406ae66"
+   },
+   "false": {
+    "proofs/false/effects-ambient/clock-read.cinch": "refused"
+   }
+  },
+  "effects/foreign-listed": {
+   "claim": "the library's modules reach no C symbol, by a foreign import or from a prim; what the standard library calls is the compiler's",
+   "entry": "main.cinch",
+   "surface": [
+    "encoding/buffer.cinch",
+    "encoding/utf8.cinch",
+    "encoding/label.cinch",
+    "encoding/step.cinch",
+    "encoding/east.cinch",
+    "encoding/iso2022jp.cinch",
+    "encoding/reference.cinch",
+    "encoding/decode.cinch",
+    "encoding/encode.cinch",
+    "encoding/codec.cinch"
+   ],
+   "foreign": [],
+   "trusts": null,
+   "outcome": "proved",
+   "reasons": [],
+   "files": {
+    "encoding/big5-data.cinch": "bd0d930a2460d15c4bcdd694ae2e26b25994f5ec",
+    "encoding/buffer.cinch": "9bd30cb13205be6ed197f057c0881bcf3109f169",
+    "encoding/codec.cinch": "c5eb6d35fbcee2789bd503600e4257fa5d027d8c",
+    "encoding/decode.cinch": "1c1c6e47fe8304d7fe4093551c361b7046f14bca",
+    "encoding/east.cinch": "3df4fda64c16f6049822e29857bb8e1732197a74",
+    "encoding/encode.cinch": "3f1c0222295e758c9d967eefaf996266d60785d8",
+    "encoding/euc-kr-data.cinch": "846d752ac0023bc6b397d235542f0543e6d71aca",
+    "encoding/gb18030-data.cinch": "5d07b77e99ef074328639fe3dd369c92e88f4681",
+    "encoding/iso2022jp.cinch": "df3d56e04265160a7ec078fc248a9b689bb7e769",
+    "encoding/jis0208-data.cinch": "8558099e02d30acc062431fab2f3b71bc1cda4ed",
+    "encoding/jis0212-data.cinch": "dc4c8c4cdd99a96c22dc4822a89d2bc7f7b4ce95",
+    "encoding/label-data.cinch": "e296c0abd5b44bbcbee21dad4d255f4f228d7b1d",
+    "encoding/label.cinch": "de30e317db6d50ed9f53794ce23713686ddf973c",
+    "encoding/reference.cinch": "1d5fb4538f665bbbe5d20a2a821d47d9a669ebb9",
+    "encoding/single-byte-data.cinch": "d67260db8810e8f4e4a0f071a177a1938d6f2898",
+    "encoding/step.cinch": "ec972246869ceca53fb22a500c7e35a170a8e4af",
+    "encoding/utf8.cinch": "094193f053dce7d8d0c618c6aa3846930a42022b",
+    "main.cinch": "ee32537db6d9b52b06e8ac1d1613b02466b62b9b",
+    "proofs/false/effects-foreign/libc-uses.cinch": "33c30a16101fccce717b6889f423d5f0a160ee4a",
+    "proofs/false/effects-foreign/libc-uses/utf8.cinch": "1575e951ef9bb92c142e5981400de29c7dffd6a3"
+   },
+   "false": {
+    "proofs/false/effects-foreign/libc-uses.cinch": "refused"
+   }
+  },
+  "parser/bounds": {
+   "claim": "every byte read, written and copied is inside its buffer, on any bytes whatever: each goes through encoding/buffer, whose tests discharge the data/bytes preconditions, and a table is read through data/string's own test",
+   "check": "proofs/check/library.cinch",
+   "built": true,
+   "obligations": null,
+   "files": {
+    "encoding/buffer.cinch": "9bd30cb13205be6ed197f057c0881bcf3109f169",
+    "encoding/codec.cinch": "c5eb6d35fbcee2789bd503600e4257fa5d027d8c",
+    "encoding/decode.cinch": "1c1c6e47fe8304d7fe4093551c361b7046f14bca",
+    "encoding/east.cinch": "3df4fda64c16f6049822e29857bb8e1732197a74",
+    "encoding/encode.cinch": "3f1c0222295e758c9d967eefaf996266d60785d8",
+    "encoding/iso2022jp.cinch": "df3d56e04265160a7ec078fc248a9b689bb7e769",
+    "encoding/label.cinch": "de30e317db6d50ed9f53794ce23713686ddf973c",
+    "encoding/reference.cinch": "1d5fb4538f665bbbe5d20a2a821d47d9a669ebb9",
+    "encoding/step.cinch": "ec972246869ceca53fb22a500c7e35a170a8e4af",
+    "encoding/utf8.cinch": "094193f053dce7d8d0c618c6aa3846930a42022b",
+    "proofs/check/library.cinch": "3c4de442e58f4cfa60c44b99f277026ce82f9dd3",
+    "proofs/false/parser-bounds/read-past.cinch": "96091fad65fed601780ebe359a5c7fb4980e4a1f",
+    "proofs/false/parser-bounds/word-late.cinch": "1270a288b8c886dff2b69d5c2c485ee58518fc15",
+    "proofs/false/parser-bounds/write-unchecked.cinch": "9c4f819e6798654dac50923e4b1f1cfa702f8c71"
+   },
+   "false": {
+    "proofs/false/parser-bounds/read-past.cinch": "refused",
+    "proofs/false/parser-bounds/word-late.cinch": "refused",
+    "proofs/false/parser-bounds/write-unchecked.cinch": "refused"
+   },
+   "assumed": []
+  },
+  "parser/no-fault": {
+   "claim": "no trap is reachable from any input: every nat/from-i64 carries its 0 <= x evidence, nothing divides, and every sum is a total wrapping form; running out of memory or stack is outside the claim",
+   "check": "proofs/check/library.cinch",
+   "built": true,
+   "obligations": null,
+   "files": {
+    "encoding/buffer.cinch": "9bd30cb13205be6ed197f057c0881bcf3109f169",
+    "encoding/codec.cinch": "c5eb6d35fbcee2789bd503600e4257fa5d027d8c",
+    "encoding/decode.cinch": "1c1c6e47fe8304d7fe4093551c361b7046f14bca",
+    "encoding/east.cinch": "3df4fda64c16f6049822e29857bb8e1732197a74",
+    "encoding/encode.cinch": "3f1c0222295e758c9d967eefaf996266d60785d8",
+    "encoding/iso2022jp.cinch": "df3d56e04265160a7ec078fc248a9b689bb7e769",
+    "encoding/label.cinch": "de30e317db6d50ed9f53794ce23713686ddf973c",
+    "encoding/reference.cinch": "1d5fb4538f665bbbe5d20a2a821d47d9a669ebb9",
+    "encoding/step.cinch": "ec972246869ceca53fb22a500c7e35a170a8e4af",
+    "encoding/utf8.cinch": "094193f053dce7d8d0c618c6aa3846930a42022b",
+    "proofs/check/library.cinch": "3c4de442e58f4cfa60c44b99f277026ce82f9dd3",
+    "proofs/false/parser-no-fault/negative-size.cinch": "7c48952de7b5a6dec5582769da2acf607862d6ec"
+   },
+   "false": {
+    "proofs/false/parser-no-fault/negative-size.cinch": "refused"
+   },
+   "assumed": []
+  },
+  "parser/terminates": {
+   "claim": "every loop ends on every input, by a measure the checker proves: bytes left, or entries left to search",
+   "check": "proofs/check/library.cinch",
+   "built": true,
+   "obligations": null,
+   "files": {
+    "encoding/buffer.cinch": "9bd30cb13205be6ed197f057c0881bcf3109f169",
+    "encoding/codec.cinch": "c5eb6d35fbcee2789bd503600e4257fa5d027d8c",
+    "encoding/decode.cinch": "1c1c6e47fe8304d7fe4093551c361b7046f14bca",
+    "encoding/east.cinch": "3df4fda64c16f6049822e29857bb8e1732197a74",
+    "encoding/encode.cinch": "3f1c0222295e758c9d967eefaf996266d60785d8",
+    "encoding/iso2022jp.cinch": "df3d56e04265160a7ec078fc248a9b689bb7e769",
+    "encoding/label.cinch": "de30e317db6d50ed9f53794ce23713686ddf973c",
+    "encoding/reference.cinch": "1d5fb4538f665bbbe5d20a2a821d47d9a669ebb9",
+    "encoding/step.cinch": "ec972246869ceca53fb22a500c7e35a170a8e4af",
+    "encoding/utf8.cinch": "094193f053dce7d8d0c618c6aa3846930a42022b",
+    "proofs/check/library.cinch": "3c4de442e58f4cfa60c44b99f277026ce82f9dd3",
+    "proofs/false/parser-terminates/search-in-place.cinch": "c9bab9109759244ce0a266975b9d475d7610a959",
+    "proofs/false/parser-terminates/step-of-nothing.cinch": "4d660a8bde379d6bc5b0071d29d07adbea237b1f"
+   },
+   "false": {
+    "proofs/false/parser-terminates/search-in-place.cinch": "refused",
+    "proofs/false/parser-terminates/step-of-nothing.cinch": "refused"
+   },
+   "assumed": []
+  },
+  "parser/validator-matches-spec": {
+   "claim": "a UTF-8 sequence's verdict is a length of 1 to 4 or an error; an accepted byte alone is below 80, and an accepted sequence of two to four bytes is the one way its character is written, and that character is no surrogate and at most U+10FFFF; so every overlong, surrogate, out-of-range, cut or stray sequence is refused; and in UTF-16 a half without its other half, and a unit or a pair the bytes end inside, is an error",
+   "check": "proofs/check/characters.cinch",
+   "built": true,
+   "obligations": null,
+   "files": {
+    "encoding/buffer.cinch": "9bd30cb13205be6ed197f057c0881bcf3109f169",
+    "encoding/decode.cinch": "1c1c6e47fe8304d7fe4093551c361b7046f14bca",
+    "encoding/encode.cinch": "3f1c0222295e758c9d967eefaf996266d60785d8",
+    "encoding/step.cinch": "ec972246869ceca53fb22a500c7e35a170a8e4af",
+    "encoding/utf8.cinch": "094193f053dce7d8d0c618c6aa3846930a42022b",
+    "proofs/check/characters.cinch": "b6f2fd9c202d6a31b54c74bd4df319240bb18f85",
+    "proofs/false/parser-validator-matches-spec/half-alone.cinch": "7e3be04bd05aff59aee8f2501f90e3a41f99eb2d",
+    "proofs/false/parser-validator-matches-spec/overlong-three.cinch": "dc6bf425e5be473e9b6c1268c8e6095bee30ddbb",
+    "proofs/false/parser-validator-matches-spec/overlong-two.cinch": "93c0d5d35d9dff7561e4a2415a36a3d815e2b129",
+    "proofs/false/parser-validator-matches-spec/past-the-last.cinch": "1965e4d5a48238d3dc6313dc17575e29024658e0",
+    "proofs/false/parser-validator-matches-spec/stray-alone.cinch": "3a249d15180754d5c63b18ae47d11340cbf4c685",
+    "proofs/false/parser-validator-matches-spec/stray-third.cinch": "e0811d30760a0471fa4198d804891efff81e855c",
+    "proofs/false/parser-validator-matches-spec/surrogate-accepted.cinch": "25c6407a8aafcc61cbe388fcb0bbc1785577a4ed"
+   },
+   "false": {
+    "proofs/false/parser-validator-matches-spec/half-alone.cinch": "refused",
+    "proofs/false/parser-validator-matches-spec/overlong-three.cinch": "refused",
+    "proofs/false/parser-validator-matches-spec/overlong-two.cinch": "refused",
+    "proofs/false/parser-validator-matches-spec/past-the-last.cinch": "refused",
+    "proofs/false/parser-validator-matches-spec/stray-alone.cinch": "refused",
+    "proofs/false/parser-validator-matches-spec/stray-third.cinch": "refused",
+    "proofs/false/parser-validator-matches-spec/surrogate-accepted.cinch": "refused"
+   },
+   "assumed": []
+  },
+  "parser/round-trip": {
+   "claim": "a character written is the character read: for every character of UTF-8, over the numbers put-scalar stores and scalar-at joins; for every character of UTF-16, against the two halves Unicode gives it, restated in the check because the library writes no UTF-16; and for every byte of x-user-defined, both ways. No lemma is assumed",
+   "check": "proofs/check/characters.cinch",
+   "built": true,
+   "obligations": null,
+   "files": {
+    "encoding/buffer.cinch": "9bd30cb13205be6ed197f057c0881bcf3109f169",
+    "encoding/codec.cinch": "c5eb6d35fbcee2789bd503600e4257fa5d027d8c",
+    "encoding/decode.cinch": "1c1c6e47fe8304d7fe4093551c361b7046f14bca",
+    "encoding/east.cinch": "3df4fda64c16f6049822e29857bb8e1732197a74",
+    "encoding/encode.cinch": "3f1c0222295e758c9d967eefaf996266d60785d8",
+    "encoding/iso2022jp.cinch": "df3d56e04265160a7ec078fc248a9b689bb7e769",
+    "encoding/label.cinch": "de30e317db6d50ed9f53794ce23713686ddf973c",
+    "encoding/reference.cinch": "1d5fb4538f665bbbe5d20a2a821d47d9a669ebb9",
+    "encoding/step.cinch": "ec972246869ceca53fb22a500c7e35a170a8e4af",
+    "encoding/utf8.cinch": "094193f053dce7d8d0c618c6aa3846930a42022b",
+    "proofs/check/characters.cinch": "b6f2fd9c202d6a31b54c74bd4df319240bb18f85",
+    "proofs/false/parser-round-trip/accent-too-low.cinch": "31fa5c1160c12e8f84b00ec3d7ae51f6ea0b8b05",
+    "proofs/false/parser-round-trip/halves-from-zero.cinch": "3d71e936c98f1a18cadb4b7fad2f4c1b6cf2f22a",
+    "proofs/false/parser-round-trip/lead-of-three.cinch": "1542f00a77f1b43ae948598800b0aa287259b25d",
+    "proofs/false/parser-round-trip/middle-shift.cinch": "b9af967bee8e9e0ef19e27d2c8f62fa29f7f121a",
+    "proofs/false/parser-round-trip/second-byte-short.cinch": "0745ae023faf735a01af12840c732e5188553047",
+    "proofs/false/parser-round-trip/user-one-off.cinch": "0cc0fef0e243cf8fee4543413a50f97e41934212"
+   },
+   "false": {
+    "proofs/false/parser-round-trip/accent-too-low.cinch": "refused",
+    "proofs/false/parser-round-trip/halves-from-zero.cinch": "refused",
+    "proofs/false/parser-round-trip/lead-of-three.cinch": "refused",
+    "proofs/false/parser-round-trip/middle-shift.cinch": "refused",
+    "proofs/false/parser-round-trip/second-byte-short.cinch": "refused",
+    "proofs/false/parser-round-trip/user-one-off.cinch": "refused"
+   },
+   "assumed": []
+  }
+ }
+}

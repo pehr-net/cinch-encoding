@@ -606,8 +606,8 @@ def judge(src, asked, ours, crate):
     for what in [w for w in count if isinstance(w, str)]:
         print(f'{what}: {count[what] - count[what, "wrong"]} of {count[what]}')
     if 'RESULT' in os.environ:
-        sections = {w: {'cases': count[w], 'failed': count[w, 'wrong']} for w in count if isinstance(w, str) and w != 'encoding_rs'}
-        sections["Python's East Asian tables, beside the standard's"] = {'cases': agree + len(otherwise), 'failed': len(otherwise)}
+        sections = {w: {'passed': count[w] - count[w, 'wrong'], 'total': count[w]} for w in count if isinstance(w, str) and w != 'encoding_rs'}
+        sections["Python's East Asian tables, beside the standard's"] = {'passed': agree, 'total': agree + len(otherwise)}
         Path(os.environ['RESULT']).write_text(json.dumps({
             'suite': "the Encoding Standard's own steps on every question, the web platform tests' cases and Python's decoders",
             'passed': len(asked) - len(missed), 'total': len(asked), 'date': datetime.date.today().isoformat(),

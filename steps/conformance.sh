@@ -8,4 +8,4 @@ CINCH_SHARED_CACHE="$CINCH_STAGE3_CACHE" "$CINCH_PROJECT" --stage "$CINCH_STAGE3
   --out "$PORT_CACHE/programs" --opt "${1:-2}" testee.cinch 2>&1 | tail -3
 python3 -I conformance/judge.py questions "$PORT_SRC" "$at/questions"
 "$PORT_CACHE/programs/testee" "$at/questions" > "$at/ours"
-python3 -I conformance/judge.py judge "$PORT_SRC" "$at/questions" "$at/ours" | tee "$PORT_OUT/verdict.txt"
+RESULT="$PORT_OUT/conformance-result.json" python3 -I conformance/judge.py judge "$PORT_SRC" "$at/questions" "$at/ours" | tee "$PORT_OUT/verdict.txt"

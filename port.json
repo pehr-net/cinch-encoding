@@ -67,6 +67,11 @@
      "from": "verdict.txt",
      "to": "conformance/",
      "as": "file"
+    },
+    {
+     "from": "conformance-result.json",
+     "to": "conformance/result.json",
+     "as": "file"
     }
    ]
   }
@@ -299,8 +304,8 @@
     "relied_on_by": [
      "parser/no-fault"
     ],
-    "tested": "the check's loop over all 1,112,064 characters, and the 184,576 questions of a conformance run, each in one loop",
-    "note": "no single long text has been run yet"
+    "tested": "texts of 3 MB decoded and encoded, whole and with the last byte malformed (conformance), and the check's loop over all 1,112,064 characters",
+    "note": "on the 8 MB stack the test machines give"
    },
    "platform": {
     "assumed": "64-bit Linux",

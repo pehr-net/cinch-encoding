@@ -1,0 +1,64 @@
+{
+ "suite": "the Encoding Standard's own steps on every question, the web platform tests' cases and Python's decoders",
+ "passed": 184596,
+ "total": 184596,
+ "date": "2026-12-25",
+ "sections": {
+  "platform textdecoder-fatal": {
+   "cases": 34,
+   "failed": 0
+  },
+  "platform textdecoder-utf16-surrogates": {
+   "cases": 10,
+   "failed": 0
+  },
+  "platform textdecoder-mistakes": {
+   "cases": 14,
+   "failed": 0
+  },
+  "platform textdecoder-eof": {
+   "cases": 10,
+   "failed": 0
+  },
+  "platform textdecoder-byte-order-marks": {
+   "cases": 6,
+   "failed": 0
+  },
+  "platform textdecoder-ignorebom": {
+   "cases": 3,
+   "failed": 0
+  },
+  "platform textdecoder-fatal-single-byte": {
+   "cases": 7168,
+   "failed": 0
+  },
+  "platform textdecoder-labels": {
+   "cases": 3876,
+   "failed": 0
+  },
+  "platform single-byte-decoder": {
+   "cases": 165,
+   "failed": 0
+  },
+  "the standard": {
+   "cases": 184596,
+   "failed": 0
+  },
+  "the place": {
+   "cases": 53438,
+   "failed": 0
+  },
+  "Python": {
+   "cases": 22519,
+   "failed": 0
+  },
+  "Python's single-byte tables": {
+   "cases": 7170,
+   "failed": 0
+  },
+  "Python's East Asian tables, beside the standard's": {
+   "cases": 245458,
+   "failed": 0
+  }
+ }
+}

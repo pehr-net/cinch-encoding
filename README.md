@@ -67,8 +67,8 @@ The `conformance` step asks the library about 185,000 questions. Its judges:
   gb18030, where Python has the 2005 edition; 11 in Big5 and 7 in EUC-JP, where the two sources chose
   different characters for a symbol such as the wave dash. Characters Python lacks are not compared.
 
-The compiled library agrees with every judge ([the verdict](conformance/verdict.txt)). The questions are short, and no
-long text has been timed or run.
+The compiled library agrees with every judge ([the verdict](conformance/verdict.txt)). The questions include
+texts of 3 MB in five encodings, whole and with the last byte malformed. No speed has been measured.
 
 ## Tables
 

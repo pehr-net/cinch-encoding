@@ -3,6 +3,9 @@
     python3 -I judge.py questions SRC QUESTIONS             write the questions (testee.cinch's form)
     python3 -I judge.py judge SRC QUESTIONS ANSWERS [CRATE]  judge the answers, and the crate's beside them
 
+With RESULT in the environment the second also writes that file: the suite, how many questions every judge
+agrees on, and each judge's own count (conformance/result.json).
+
 SRC holds the fetched upstreams. Three judges:
 
 - a. The web platform tests (SRC/wpt/encoding): every whole-input case of textdecoder-fatal,
@@ -22,7 +25,8 @@ the bytes where UTF-8's rules change, with malformed ones of each kind by name (
 at each length; every byte of every single-byte encoding; every BMP character and a sample above
 into every encoding that writes them; for the multi-byte encodings
 what `multibyte_questions` says; every label, with white space, in capitals and one letter wrong; marks of
-each encoding before each other, under each of the three rules for marks; and random text, damaged, from a fixed seed.
+each encoding before each other, under each of the three rules for marks; random text, damaged, from a fixed seed; and
+one text of 3 MB in each of five encodings, whole and with its last byte malformed.
 
 The library answers each question again with its answer's own size as the limit, and one byte less
 (testee.cinch).
@@ -30,7 +34,9 @@ The library answers each question again with its answer's own size as the limit,
 Exit status: 0 all agree; 1 some do not, each told up to 40; 2 the files cannot be read.
 """
 import itertools
+import datetime
 import json
+import os
 import random
 import re
 import sys
@@ -354,6 +360,7 @@ def questions(src):
             for data in (MARKS[a] + rest, MARKS[a][:-1] + rest):
                 for op in (DECODE, STRICT, KEPT, KEPT_STRICT, DROPPED):
                     yield op, b.encode(), data
+    yield from long_texts()
     rng = random.Random(28)
     for _ in range(4000):
         text = ''.join(rng.choice(letters) if rng.random() < rng.choice((0.02, 0.5)) else chr(rng.randrange(32, 127))
@@ -363,6 +370,25 @@ def questions(src):
             for _ in range(rng.randrange(3)):
                 data[rng.randrange(len(data))] = rng.randrange(256)
             yield rng.randrange(2), label, bytes(data[:rng.randrange(len(data) + 1)] if rng.random() < 0.3 else data)
+
+
+def long_texts():
+    """A text of 3 MB in encodings of each kind, whole and broken only at its last byte: a loop that used stack for
+    each character would run out of it."""
+    text = 'Grüße, 漢字かな, 中文 and ASCII, the longer part of it.\n'
+    for label, codec, last in ((b'utf-8', 'utf-8', b'\xff'), (b'utf-16le', 'utf-16-le', b'A'), (b'gb18030', 'gb18030', b'\xff'),
+                               (b'iso-2022-jp', 'iso2022_jp', b'\x80'), (b'windows-1252', 'cp1252', b'')):
+        line = text.encode(codec, 'ignore')
+        data = line * (3_000_000 // len(line))
+        yield STRICT, label, data
+        yield DECODE, label, data
+        if last:
+            yield STRICT, label, data + last
+    data = text.encode() * (3_000_000 // len(text.encode()))
+    for label in (b'utf-8', b'gb18030', b'iso-2022-jp', b'windows-1252'):
+        yield ENCODE, label, data
+    yield ENCODE, b'gb18030', data + b'\xff'
+    yield ENCODE_STRICT, b'windows-1252', b'A' * 3_000_000 + '漢'.encode()
 
 
 def writable(standard, name, c):
@@ -494,12 +520,13 @@ def judge(src, asked, ours, crate):
     if len(ours) != len(asked) or (crate and len(crate) != len(asked)):
         print(f'{len(asked)} questions, {len(ours)} answers, {len(crate or ())} of the crate')
         return 1
-    wrong, count = [], Counter()
+    wrong, count, missed = [], Counter(), set()
 
     def check(what, k, good, want):
         count[what] += 1
         if not good:
             count[what, 'wrong'] += 1
+            missed.add(k)
             op, label, data = asked[k]
             wrong.append(f'{what}: op {op}, {label!r}, {data[:40].hex()}: got {ours[k][0]} {ours[k][1][:60]!r}, want {want!r}')
 
@@ -533,6 +560,13 @@ def judge(src, asked, ours, crate):
     wrong += otherwise
     for what in [w for w in count if isinstance(w, str)]:
         print(f'{what}: {count[what] - count[what, "wrong"]} of {count[what]}')
+    if 'RESULT' in os.environ:
+        sections = {w: {'cases': count[w], 'failed': count[w, 'wrong']} for w in count if isinstance(w, str) and w != 'encoding_rs'}
+        sections["Python's East Asian tables, beside the standard's"] = {'cases': agree + len(otherwise), 'failed': len(otherwise)}
+        Path(os.environ['RESULT']).write_text(json.dumps({
+            'suite': "the Encoding Standard's own steps on every question, the web platform tests' cases and Python's decoders",
+            'passed': len(asked) - len(missed), 'total': len(asked), 'date': datetime.date.today().isoformat(),
+            'sections': sections}, indent=1) + '\n')
     print('\n'.join(wrong[:40]))
     print('all agree' if not wrong else f'{len(wrong)} disagree')
     return 1 if wrong else 0

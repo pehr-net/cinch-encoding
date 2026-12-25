@@ -512,6 +512,166 @@
     }
    ],
    "returns": 2
+  },
+  {
+   "name": "many-malformed",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "7574662d38"
+    },
+    {
+     "file": "many-ff.bin"
+    },
+    -1
+   ],
+   "output_len": 3000000,
+   "output_sha256": "96c321913bdb768e0ac9ef13d250214a344267a12417e21b6dbd13ba7fb5b1e7"
+  },
+  {
+   "name": "many-letters",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "77696e646f77732d31323531"
+    },
+    {
+     "file": "many-ff.bin"
+    },
+    -1
+   ],
+   "output_len": 2000000,
+   "output_sha256": "4a7d608cc13981939b21e6dad640d1bdd968f5bd05b7fd0e2e385519e6f0f42b"
+  },
+  {
+   "name": "many-utf8",
+   "export": "decode_strict",
+   "args": [
+    {
+     "hex": "7574662d38"
+    },
+    {
+     "file": "many-c3a9.bin"
+    },
+    -1
+   ],
+   "output_len": 1000000,
+   "output_sha256": "792d3b5477259d4fcc9e7ec712b72faac525d40cd0beb15b2a2c18aef4e90741"
+  },
+  {
+   "name": "many-units",
+   "export": "decode_strict",
+   "args": [
+    {
+     "hex": "7574662d31366c65"
+    },
+    {
+     "file": "many-c3a9.bin"
+    },
+    -1
+   ],
+   "output_len": 1500000,
+   "output_sha256": "7a96fee43406ed5934ec473bc9778bccb9c2bd7e5e5fdac05cff62bc492744dc"
+  },
+  {
+   "name": "many-pairs",
+   "export": "decode_strict",
+   "args": [
+    {
+     "hex": "67623138303330"
+    },
+    {
+     "file": "many-c3a9.bin"
+    },
+    -1
+   ],
+   "output_len": 1500000,
+   "output_sha256": "164ff0391324e8c74ac6e9d2bef6ccc7fd07f525881578d336da016fd0e8823d"
+  },
+  {
+   "name": "many-iso-2022-jp",
+   "export": "decode",
+   "args": [
+    {
+     "hex": "69736f2d323032322d6a70"
+    },
+    {
+     "file": "many-c3a9.bin"
+    },
+    -1
+   ],
+   "output_len": 3000000,
+   "output_sha256": "96c321913bdb768e0ac9ef13d250214a344267a12417e21b6dbd13ba7fb5b1e7"
+  },
+  {
+   "name": "many-encoded",
+   "export": "encode_strict",
+   "args": [
+    {
+     "hex": "77696e646f77732d31323532"
+    },
+    {
+     "file": "many-c3a9.bin"
+    },
+    -1
+   ],
+   "output_len": 500000,
+   "output_sha256": "a4168769c55d47fd90e736fa3b1b5273e39e9fc75705813cbfcf74479e048b74"
+  },
+  {
+   "name": "many-encoded-pairs",
+   "export": "encode_strict",
+   "args": [
+    {
+     "hex": "67623138303330"
+    },
+    {
+     "file": "many-c3a9.bin"
+    },
+    -1
+   ],
+   "output_len": 1000000,
+   "output_sha256": "a8a19b5af99ac1f985d3214657ec2db795118ae7b2b9b190c3ce1997f9170981"
+  },
+  {
+   "name": "many-references",
+   "export": "encode",
+   "args": [
+    {
+     "hex": "77696e646f77732d31323531"
+    },
+    {
+     "file": "many-c3a9.bin"
+    },
+    -1
+   ],
+   "output_len": 3000000,
+   "output_sha256": "a8a39979797deadb128019436e55d6f3750ea80f98d1800f2c58907501a6b45c"
+  },
+  {
+   "name": "many-references-iso-2022-jp",
+   "export": "encode",
+   "args": [
+    {
+     "hex": "69736f2d323032322d6a70"
+    },
+    {
+     "file": "many-c3a9.bin"
+    },
+    -1
+   ],
+   "output_len": 3000000,
+   "output_sha256": "a8a39979797deadb128019436e55d6f3750ea80f98d1800f2c58907501a6b45c"
+  },
+  {
+   "name": "many-valid",
+   "export": "utf8_valid_up_to",
+   "args": [
+    {
+     "file": "many-c3a9.bin"
+    }
+   ],
+   "returns": 1000000
   }
  ]
 }

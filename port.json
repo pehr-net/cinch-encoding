@@ -36,7 +36,7 @@
    "script": "steps/stage3.sh"
   },
   "entry": {
-   "help": "an entry file of the tree, given after --, built by Stage 3 and run",
+   "help": "entry files of the tree, given after --, each built by Stage 3 and run",
    "sandbox": "build",
    "script": "steps/entry.sh"
   },

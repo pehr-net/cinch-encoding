@@ -1,8 +1,9 @@
 {
  "suite": "the Encoding Standard's own steps on every question, the web platform tests' cases and Python's decoders",
- "passed": 184596,
- "total": 184596,
+ "passed": 294506,
+ "total": 294506,
  "date": "2026-12-25",
+ "port_commit": "304d49250",
  "sections": {
   "platform textdecoder-fatal": {
    "cases": 34,
@@ -41,11 +42,11 @@
    "failed": 0
   },
   "the standard": {
-   "cases": 184596,
+   "cases": 294506,
    "failed": 0
   },
   "the place": {
-   "cases": 53438,
+   "cases": 83816,
    "failed": 0
   },
   "Python": {
@@ -53,7 +54,7 @@
    "failed": 0
   },
   "Python's single-byte tables": {
-   "cases": 7170,
+   "cases": 7226,
    "failed": 0
   },
   "Python's East Asian tables, beside the standard's": {

@@ -8,9 +8,9 @@ platform textdecoder-ignorebom: 3 of 3
 platform textdecoder-fatal-single-byte: 7168 of 7168
 platform textdecoder-labels: 3876 of 3876
 platform single-byte-decoder: 165 of 165
-the standard: 184596 of 184596
-the place: 53438 of 53438
+the standard: 294506 of 294506
+the place: 83816 of 83816
 Python: 22519 of 22519
-Python's single-byte tables: 7170 of 7170
+Python's single-byte tables: 7226 of 7226
 
 all agree

@@ -20,7 +20,7 @@ import data/result (Result)
 import encoding/buffer (byte-at)
 import encoding/decode (decoded, decoded-size, reader)
 import encoding/encode (encoded, encoded-size)
-import encoding/label (Encoding, number, output-encoding, utf-16be, utf-16le, utf-8)
+import encoding/label (Encoding, number, output-encoding, as-utf16be, as-utf16le, as-utf8)
 import encoding/utf8 (valid-from)
 
 export Refusal (..), Mark (..), decode, decode-strict, decode-as, encode, encode-strict
@@ -59,7 +59,7 @@ decode-strict = decode-as Dropped True
 decode-as: Mark -> Bool -> Encoding -> Bytes -> I64 -> Result Refusal Bytes
 decode-as mark strict given b limit =
   let m = marked b in
-  let found = if m == 0 then utf-8 else if m == 37 then utf-16be else utf-16le in
+  let found = if m == 0 then as-utf8 else if m == 37 then as-utf16be else as-utf16le in
   let after = if m == 0 then 3 else 2 in
   if m < 0 then from-position strict given b 0 limit
   else case mark of

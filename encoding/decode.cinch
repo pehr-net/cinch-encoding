@@ -7,7 +7,7 @@ import data/machine (
   bit-and-i64, bit-or-i64, lt-i64, wrapping-add-i64, wrapping-mul-i64, wrapping-shl-i64, wrapping-sub-i64)
 import encoding/buffer (byte-at, copy, room)
 import encoding/east as east
-import encoding/iso-2022-jp as iso
+import encoding/iso2022jp as iso
 import encoding/label (Encoding, number)
 import encoding/single-byte-data as single
 import encoding/step (accent, bad, character, good, malformed, taken)

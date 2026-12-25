@@ -7,7 +7,7 @@ import data/machine (wrapping-add-i64, wrapping-shl-i64, wrapping-shr-i64, wrapp
 import encoding/buffer (copy, put, room)
 import encoding/decode (East, Iso, Reader, Single, User, Utf8, point, user-byte)
 import encoding/east as east
-import encoding/iso-2022-jp as iso
+import encoding/iso2022jp as iso
 import encoding/reference (put-reference, reference-size)
 import encoding/single-byte-data as single
 import encoding/utf8 as utf8

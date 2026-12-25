@@ -89,7 +89,7 @@ python3 ../cinch-ports/run.py source         # the standard, brought into scratc
 ## Layout
 
 - `encoding/`: the library. `buffer` holds every access to a byte; `utf8`, `label`, `east` (six East Asian
-  encodings), `iso-2022-jp`, `decode` and `encode` build on it, and `codec` is what callers import.
+  encodings), `iso2022jp`, `decode` and `encode` build on it, and `codec` is what callers import.
 - `main.cinch`: the test suite. `testee.cinch`, `conformance/`: the judged run.
 - `cinch-encoding.cinch`, `conformance/routes/`: the exports to Rust and Python, and their cases.
 - `proofs/`: the check program, and a false version of each claim that must be refused.

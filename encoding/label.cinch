@@ -9,7 +9,7 @@ import encoding/buffer (byte-at)
 import encoding/label-data (label-at, labels, name-at, names, owner)
 import unicode/lookup (byte, two)
 
-export Encoding, number, encoding-of, name, for-label, output-encoding, utf-8, utf-16be, utf-16le
+export Encoding, number, encoding-of, name, for-label, output-encoding, as-utf8, as-utf16be, as-utf16le
 
 -- | An encoding, as its place in the standard's table: 0 UTF-8, 1 to 28 the single-byte ones,
 -- 29 GBK, 30 gb18030, 31 Big5, 32 EUC-JP, 33 ISO-2022-JP, 34 Shift_JIS, 35 EUC-KR, 36 replacement,
@@ -25,14 +25,14 @@ number e = case e of
 encoding-of: I64 -> Encoding
 encoding-of n = Encoding n
 
-utf-8: Encoding
-utf-8 = Encoding 0
+as-utf8: Encoding
+as-utf8 = Encoding 0
 
-utf-16be: Encoding
-utf-16be = Encoding 37
+as-utf16be: Encoding
+as-utf16be = Encoding 37
 
-utf-16le: Encoding
-utf-16le = Encoding 38
+as-utf16le: Encoding
+as-utf16le = Encoding 38
 
 -- | The encoding's name, as the standard spells it.
 name: Encoding -> String
@@ -44,7 +44,7 @@ name e =
 
 -- | The encoding to write for a document read in e: UTF-8 for those nothing is written in.
 output-encoding: Encoding -> Encoding
-output-encoding e = let n = number e in if 36 <= n && n <= 38 then utf-8 else e
+output-encoding e = let n = number e in if 36 <= n && n <= 38 then as-utf8 else e
 
 -- | The encoding a label names, ASCII white space around it and letter case put aside.
 for-label: Bytes -> I64 -> Option Encoding

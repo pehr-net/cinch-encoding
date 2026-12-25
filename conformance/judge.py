@@ -17,10 +17,13 @@ SRC holds the fetched upstreams. Three judges:
   Python leaves without one is the C1 control of its number.
 
 The questions: a's cases; every string of up to two bytes, and every string of three and four over
-the bytes where UTF-8's rules change; every pair and many triples of the 16-bit units where UTF-16's do, cut
+the bytes where UTF-8's rules change, with malformed ones of each kind by name (cinch-unicode's list); every pair and many triples of the 16-bit units where UTF-16's do, cut
 at each length; every byte of every single-byte encoding; every BMP character and a sample above
-into every encoding that writes them; every label, with white space, in capitals and one letter wrong; marks of
-each encoding before each other; and random text, damaged, from a fixed seed.
+into every encoding that writes them; every encoding not read yet; every label, with white space, in capitals and one letter wrong; marks of
+each encoding before each other, under each of the three rules for marks; and random text, damaged, from a fixed seed.
+
+The library answers each question again with its answer's own size as the limit, and one byte less
+(testee.cinch).
 
 Exit status: 0 all agree; 1 some do not, each told up to 40; 2 the files cannot be read.
 """
@@ -32,7 +35,12 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-DECODE, STRICT, ENCODE, ENCODE_STRICT, NAME = range(5)
+# cinch-unicode's list, beside this file in the shipped tree and in its own checkout here.
+HERE = Path(__file__).resolve()
+sys.path[:0] = [str(HERE.parent), str(HERE.parents[2] / 'cinch-unicode/conformance')]
+from utf8_strings import broken, short_strings  # noqa: E402
+
+DECODE, STRICT, ENCODE, ENCODE_STRICT, NAME, KEPT, KEPT_STRICT, DROPPED = range(8)
 UNREAD = {'GBK', 'gb18030', 'Big5', 'EUC-JP', 'ISO-2022-JP', 'Shift_JIS', 'EUC-KR'}
 MARKS = {'UTF-8': b'\xef\xbb\xbf', 'UTF-16BE': b'\xfe\xff', 'UTF-16LE': b'\xff\xfe'}
 
@@ -178,16 +186,16 @@ class Standard:
             return 1, b''
         if op == NAME:
             return 0, name.encode()
-        if op in (DECODE, STRICT):
-            # Decode looks for any mark; a TextDecoder for its own encoding's.
+        if op in (DECODE, STRICT, KEPT, KEPT_STRICT, DROPPED):
+            # Decode looks for any mark; a TextDecoder for its own encoding's, or with ignoreBOM for none.
             for owner, mark in MARKS.items():
-                if data.startswith(mark) and (op == DECODE or owner == name):
+                if data.startswith(mark) and (op == DECODE or owner == name and op in (STRICT, DROPPED)):
                     name, data = owner, data[len(mark):]
                     break
             if name in UNREAD:
                 return 6, b''
             try:
-                return 0, self.decode(name, data, 'fatal' if op == STRICT else 'replacement')
+                return 0, self.decode(name, data, 'fatal' if op in (STRICT, KEPT_STRICT) else 'replacement')
             except Malformed:
                 return 2, None
         try:
@@ -289,16 +297,16 @@ def questions(src):
     standard = Standard(src / 'whatwg')
     for _, op, label, data, _ in platform(src / 'wpt/encoding'):
         yield op, label, data
-    edges = bytes([0x00, 0x41, 0x7F, 0x80, 0x8F, 0x90, 0x9F, 0xA0, 0xBF, 0xC0, 0xC1, 0xC2, 0xDF, 0xE0, 0xE1, 0xEC,
-                   0xED, 0xEE, 0xEF, 0xF0, 0xF1, 0xF3, 0xF4, 0xF5, 0xFF])
-    strings = [b''] + [bytes(t) for k in (1, 2) for t in itertools.product(range(256), repeat=k)]
-    strings += [bytes(t) for k in (3, 4) for t in itertools.product(edges, repeat=k)]
+    strings = list(short_strings())
     for op in (DECODE, STRICT):
         # Many malformed strings to a question: a `~` between them starts each afresh.
         for k in range(0, len(strings), 64):
             yield op, b'utf-8', b'~' + b'~'.join(strings[k:k + 64])
         for s in strings[::37] + strings[:300]:
             yield op, b'utf-8', s
+        for s in map(bytes.fromhex, broken.values()):
+            for data in (s, b'12345678ab' + s, 'é'.encode() + s + b'A'):
+                yield op, b'utf-8', data
     units = [0x0000, 0x0041, 0x007F, 0x0080, 0x07FF, 0x0800, 0xD7FF, 0xD800, 0xD83D, 0xDBFF, 0xDC00, 0xDE00, 0xDFFF,
              0xE000, 0xFEFF, 0xFFFE, 0xFFFF]
     for label, order in ((b'utf-16le', 'little'), (b'utf-16be', 'big')):
@@ -307,7 +315,7 @@ def questions(src):
             for data in (whole, whole[:-1]):
                 yield DECODE, label, data
                 yield STRICT, label, data
-    writers = [*standard.single, 'x-user-defined', 'UTF-8', 'UTF-16LE', 'replacement']
+    writers = [*standard.single, 'x-user-defined', 'UTF-8', 'UTF-16LE', 'UTF-16BE', 'replacement']
     for name in [*standard.single, 'x-user-defined', 'replacement']:
         for b in range(256):
             yield DECODE, name.encode(), bytes([b])
@@ -317,9 +325,14 @@ def questions(src):
     for name in writers:
         for k in range(0, len(letters), 500):
             yield ENCODE, name.encode(), ''.join(letters[k:k + 500]).encode()
-        ok = ''.join(c for c in letters[:0x3000] if ord(c) < 128 or ord(c) in standard.pointer.get(name, ()))
+        can = range(0xF780, 0xF800) if name == 'x-user-defined' else standard.pointer.get(name, range(0x80, 0x3000))
+        ok = ''.join(c for c in letters if ord(c) < 128 or ord(c) in can)
         yield ENCODE_STRICT, name.encode(), ok.encode()
         yield ENCODE_STRICT, name.encode(), (ok + '\u4E00').encode()
+    for name in sorted(UNREAD):
+        for op in (DECODE, STRICT, ENCODE, ENCODE_STRICT, KEPT, DROPPED):
+            for data in (b'', b'A', 'é'.encode()):
+                yield op, name.encode(), data
     for text in (b'\xff', b'ab\xc3', b'\xed\xa0\x80', b'12345678\xe2\x82'):
         yield ENCODE, b'koi8-r', text
         yield ENCODE_STRICT, b'utf-8', text
@@ -330,8 +343,8 @@ def questions(src):
     for a, b in itertools.product(MARKS, [*MARKS, 'windows-1252', 'x-user-defined', 'replacement', 'GBK']):
         for rest in (b'', b'A', b'\0A', b'A\0', MARKS[a], b'\xff'):
             for data in (MARKS[a] + rest, MARKS[a][:-1] + rest):
-                yield DECODE, b.encode(), data
-                yield STRICT, b.encode(), data
+                for op in (DECODE, STRICT, KEPT, KEPT_STRICT, DROPPED):
+                    yield op, b.encode(), data
     rng = random.Random(28)
     for _ in range(4000):
         text = ''.join(rng.choice(letters) if rng.random() < rng.choice((0.02, 0.5)) else chr(rng.randrange(32, 127))
@@ -391,16 +404,13 @@ def judge(src, asked, ours, crate):
         got = ours[k]
         check('the standard', k, got[0] == code and (b is None or got[1] == b), (code, b and b[:60]))
         if b is None and got[0] == code:
-            # The place told: what is before it stands alone, and one more byte or character does not.
+            # The place told is exact: what is before it stands alone, and nothing longer does. A character
+            # takes at most four bytes, so a longer part that stood would end within four.
             i = int(got[1])
             body = data
             if code == 2:
-                name = standard.get(label)
-                mark = MARKS.get(name, b'')
-                start = len(mark) if mark and data.startswith(mark) else 0
-                before = standard.answer(STRICT, label, data[:i])[0] == 0 if i >= start else False
-                last = data[i:i + 4]
-                check('the place', k, before and any(standard.answer(STRICT, label, (mark if start else b'') + last[:n])[0] == 2 for n in range(1, 5)), 'the first fault')
+                stands = [standard.answer(op, label, data[:i + n])[0] == 0 for n in range(5) if i + n <= len(data)]
+                check('the place', k, stands[0] and not any(stands[1:]), 'the first fault')
             else:
                 text = body[i:].decode('utf-8', 'replace')
                 check('the place', k, standard.answer(op, label, body[:i])[0] == 0 and standard.answer(op, label, text[:1].encode())[0] == 4, 'the first fault')

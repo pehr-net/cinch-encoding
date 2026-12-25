@@ -27,7 +27,7 @@ programs that break it and must be refused:
 
 - **Round trip**, for each character: what UTF-8 writes is read back as the same character, and so are the two
   halves of a UTF-16 character and every byte of x-user-defined.
-- **Refusal**, for each character: UTF-8 bytes that are accepted are the one way their character is
+- **Refusal**, for each character: a byte alone is accepted only below 80, and UTF-8 bytes that are accepted are the one way their character is
   written, and it is a character Unicode allows. So overlong forms, surrogates, characters past U+10FFFF
   and cut or stray bytes are all refused. In UTF-16, half a character alone is an error.
 - **Reading is safe:** every access is in bounds, no input traps, every loop ends.
@@ -42,9 +42,17 @@ The `conformance` step asks the library about 110,000 questions. Its judges:
 - the web platform tests' own cases, and the standard's steps run as a program. For the rules (errors, marks, U+FFFD)
   these are a real check. For the single-byte tables they only show faithful copying, since their answers come
   from the same index files;
-- Python's decoders, whose tables have another source. They differ from the standard's in three characters:
-  KOI8-U's AE and BE, and windows-1255's CA. Python also leaves some bytes from 80 to 9F undefined,
-  where the standard gives the control character of that number.
+- Python's decoders, whose tables have another source. The standard decides where they differ, and the judge
+  accepts exactly these differences:
+
+  | Encoding | Byte | The standard | Python |
+  | --- | --- | --- | --- |
+  | KOI8-U | AE | U+045E, short U, small | U+255D, a box corner |
+  | KOI8-U | BE | U+040E, short U, capital | U+256C, a box crossing |
+  | windows-1255 | CA | U+05BA, holam haser for vav | none |
+  | several | some of 80 to 9F | the control character of that number | none |
+
+  AE and BE are where the Belarusian letter goes; Python keeps KOI8-R's box lines there.
 
 A Python copy of the algorithm has passed all of them. That says nothing about the compiled library.
 

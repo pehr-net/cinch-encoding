@@ -3,8 +3,9 @@
 --   testee QUESTIONS > ANSWERS
 --
 -- A question is a byte for what is asked (0 decode, 1 decode-strict, 2 encode, 3 encode-strict, 4
--- name), a byte for the label's length, three for the input's length, least first, the label and the
--- input. An answer is a byte, 0 or the exports module's code, three for a length, and that many bytes:
+-- name, and `decode-as` with 5 `Kept`, 6 `Kept` and strict, 7 `Dropped`), a byte for the label's length, three for the input's length, least first, the label and the
+-- input. An answer is a byte, 0, the exports module's code, or 9 when the same question with the answer's own size
+-- as its limit is not answered alike, or with one byte less is not refused; then three for a length, and that many bytes:
 -- the answer, or for a refusal the position in digits, empty where it has none.
 --
 -- Exit status: 0 all was answered; 2 the file could not be read or ends inside a question; 64 a bad
@@ -20,8 +21,9 @@ import effect/fs (read)
 import effect/process (args)
 import encoding/buffer (byte-at, copy, put, room)
 import encoding/codec (
-  Malformed, NotInEncoding, NotSupported, NotText, PastLimit, Refusal, decode, decode-strict, encode, encode-strict)
-import encoding/label (Encoding, for-label, name)
+  Dropped, Kept, Malformed, NotInEncoding, NotSupported, NotText, PastLimit, Refusal, decode, decode-as, decode-strict,
+  encode, encode-strict)
+import encoding/label (for-label, name)
 
 part: Bytes -> I64 -> I64 -> Bytes
 part b from size =
@@ -53,14 +55,31 @@ told r = case r of
     NotText i -> framed 5 (place i)
     NotSupported -> framed 6 (bytes/new 0)
 
+-- | What f answers with no limit, once it keeps to one.
+limited: (I64 -> Result Refusal Bytes) -> Bytes
+limited f = case f (-1) of
+  Err e -> told (Err e)
+  Ok b ->
+    let n = bytes/len-i64 b in
+    let same = (case f n of
+                  Ok again -> again == b
+                  Err _ -> False) in
+    let refused = n == 0 || (case f (wrapping-add-i64 n (-1)) of
+                               Err PastLimit -> True
+                               _ -> False) in
+    if same && refused then told (Ok b) else framed 9 b
+
 answer: I64 -> Bytes -> Bytes -> Bytes
 answer op label b = case for-label label (bytes/len-i64 label) of
   None -> framed 1 (bytes/new 0)
   Some e ->
-    if op == 0 then told (decode e b -1)
-    else if op == 1 then told (decode-strict e b -1)
-    else if op == 2 then told (encode e b -1)
-    else if op == 3 then told (encode-strict e b -1)
+    if op == 0 then limited (decode e b)
+    else if op == 1 then limited (decode-strict e b)
+    else if op == 2 then limited (encode e b)
+    else if op == 3 then limited (encode-strict e b)
+    else if op == 5 then limited (decode-as Kept False e b)
+    else if op == 6 then limited (decode-as Kept True e b)
+    else if op == 7 then limited (decode-as Dropped False e b)
     else framed 0 (string/to-bytes (name e))
 
 #[diverges]

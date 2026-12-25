@@ -54,12 +54,14 @@ encode-strict: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -
 encode-strict label-name label-len text len max-out out cap = answer (lent-bytes label-name label-len) (lent-bytes text len) max-out write-strict out cap
 
 encoding-name: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
-encoding-name label-name label-len out cap = case for-label (lent-bytes label-name label-len) label-len of
-  None -> -1
-  Some e -> lent-out (to-bytes (name e)) (lent-at out) cap
+encoding-name label-name label-len out cap =
+  let label = lent-bytes label-name label-len in
+  case for-label label (len-i64 label) of
+    None -> -1
+    Some e -> lent-out (to-bytes (name e)) (lent-at out) cap
 
 utf8-valid-up-to: RawPtr U8 -> I64 -> I64
-utf8-valid-up-to input len = valid-from (lent-bytes input len) len 0
+utf8-valid-up-to input len = let b = lent-bytes input len in valid-from b (len-i64 b) 0
 
 foreign export ccall "ce_decode" decode: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
 foreign export ccall "ce_decode_strict" decode-strict: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64

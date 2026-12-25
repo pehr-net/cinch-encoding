@@ -4,16 +4,19 @@
 --
 -- - `*-back`: a character written is the character read.
 -- - `*-only`: bytes that are accepted are the bytes some character is written as, and that character is
---   one Unicode allows. So every other sequence is refused: overlong forms, surrogates, characters past
---   U+10FFFF, and cut or stray bytes.
+--   one Unicode allows. A sequence's verdict is 1 to 4 or an error, and there is such a lemma for each of the
+--   four. So every other sequence is refused: overlong forms, surrogates, characters past U+10FFFF, and
+--   cut or stray bytes.
 --
--- What links them to whole texts, that the loops take these steps in order and that a byte stored is the
--- byte loaded, is by construction and tested (conformance). Run, it holds every entry of the
--- single-byte tables to the same rule, which no lemma can read, and exits 0 when each byte that has a
--- character is the byte that character is written as, and each other byte is refused.
+-- What links them to whole texts is not proved but tested (conformance): that the loops take these steps in
+-- order, that a reader or writer picks the function for the length it has, and that a byte stored is the
+-- byte loaded. Run, it goes through the single-byte tables, which no lemma can read, and exits 0
+-- when each byte that has a character is the byte that character is written as, and as many bytes have none
+-- as in the standard's index files.
 
 import data/core
-import data/machine (bit-and-i64, wrapping-add-i64, wrapping-shr-i64, wrapping-sub-i64)
+import data/machine (
+  bit-and-i64, eq-i64, le-i64, lt-i64, u8-to-i64, wrapping-add-i64, wrapping-i64-to-u8, wrapping-shr-i64, wrapping-sub-i64)
 import encoding/decode (
   Single, bad, character, good, malformed, point, taken, unit-of, unit-step, user-byte, user-character)
 import encoding/encode (byte-of)
@@ -50,6 +53,20 @@ proof four-back: (c: I64) -> (lo: le-i64 0x10000 c == True) -> (hi: le-i64 c 0x1
 four-back c lo hi = by bv_decide
 
 -- UTF-8: only what would be written is accepted ------------------------------------------------
+
+-- The verdict is 1 to 4, or an error of one to three bytes.
+
+proof verdict-some: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> eq-i64 (sequence-of a c d e) 0 == False
+verdict-some a c d e = by bv_decide
+
+proof verdict-most: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> le-i64 (sequence-of a c d e) 4 == True
+verdict-most a c d e = by bv_decide
+
+proof verdict-least: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> le-i64 (-3) (sequence-of a c d e) == True
+verdict-least a c d e = by bv_decide
+
+proof one-only: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 1 == True) -> lt-i64 a 0x80 == True
+one-only a c d e ok = by bv_decide
 
 -- | 1 when c is a surrogate, which is no character.
 surrogate: I64 -> I64
@@ -170,8 +187,7 @@ user-only c lo some = by bv_decide
 
 -- The single-byte tables -----------------------------------------------------------------------
 
--- | How many entries from j on of table k break the rule: with a character, that it is written as
--- another byte or none.
+-- | How many entries from j on of table k have a character that is written as another byte or none.
 #[decreases(128 - j)]
 broken: I64 -> I64 -> I64 -> I64
 broken k j count =
@@ -186,5 +202,13 @@ tables: I64 -> I64 -> I64
 tables k count =
   if 0 <= k && k < 27 then tables (wrapping-add-i64 k 1) (broken k 0 count) else count
 
+-- | How many entries from i on, of all the tables end to end, have no character.
+#[decreases(3456 - i)]
+empty: I64 -> I64 -> I64
+empty i count =
+  if 0 <= i && i < 3456 then
+    empty (wrapping-add-i64 i 1) (if point 0 i == 0 then wrapping-add-i64 count 1 else count)
+  else count
+
 main: [IO] Int
-main = if tables 0 0 == 0 then 0 else 1
+main = if tables 0 0 == 0 && empty 0 0 == 114 then 0 else 1

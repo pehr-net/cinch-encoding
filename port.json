@@ -73,7 +73,8 @@
  "sources": {
   "cinch-unicode": {
    "ship": [
-    "unicode/lookup.cinch"
+    "unicode/lookup.cinch",
+    "conformance/utf8_strings.py"
    ]
   },
   "cinch-bindings": {
@@ -176,7 +177,7 @@
    "excluded": "no reader relies on a verdict: scalar-at, which reads text already found well formed, tests every position again"
   },
   "parser/validator-matches-spec": {
-   "claim": "a UTF-8 sequence of two to four bytes that is accepted is the one way its character is written, and that character is no surrogate and at most U+10FFFF, so every overlong, surrogate, out-of-range, cut or stray sequence is refused; and in UTF-16 a half without its other half, and a unit or a pair the bytes end inside, is an error",
+   "claim": "a UTF-8 sequence's verdict is a length of 1 to 4 or an error; an accepted byte alone is below 80, and an accepted sequence of two to four bytes is the one way its character is written, and that character is no surrogate and at most U+10FFFF; so every overlong, surrogate, out-of-range, cut or stray sequence is refused; and in UTF-16 a half without its other half, and a unit or a pair the bytes end inside, is an error",
    "status": "partial",
    "tested": "how many bytes one error covers, against the standard's own steps and the web platform tests; that valid-from goes on from each accepted sequence to the next; and its test of eight ASCII bytes at a time (conformance)",
    "check": "proofs/check/characters.cinch",
@@ -192,7 +193,7 @@
   "parser/round-trip": {
    "claim": "a character written is the character read: for every character of UTF-8, over the numbers put-scalar stores and scalar-at joins; for every character of UTF-16, against the two halves Unicode gives it, restated in the check because the library writes no UTF-16; and for every byte of x-user-defined, both ways. No lemma is assumed",
    "status": "partial",
-   "tested": "that the loops take these steps in order over a whole text, and that a byte stored is the byte loaded (conformance). The single-byte tables are strings, which no lemma can read: the check, when run, goes through all 27 of them, 128 entries each, and holds each to the same rule",
+   "tested": "that the loops take these steps in order over a whole text, that put-scalar and scalar-at pick the function for the length the character has, and that a byte stored is the byte loaded (conformance). The single-byte tables are strings, which no lemma can read: the check, when run, goes through all 27 of them, 128 entries each: a character's byte must be the byte that character is written as, and as many bytes must have no character as in the standard's files. That each of those is refused is tested (conformance)",
    "check": "proofs/check/characters.cinch",
    "proved": [
     "encoding/buffer.cinch",

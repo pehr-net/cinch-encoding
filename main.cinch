@@ -3,7 +3,7 @@
 -- tests and the exhaustive comparisons are the conformance step's.
 
 import data/bytes as bytes
-import data/core (Cons, Err, List, Nil, None, Ok, Option, Some)
+import data/core (Cons, Err, List, Nil, None, Ok, Some)
 import data/machine (wrapping-add-i64)
 import data/result (Result)
 import data/string (String)

@@ -3,47 +3,23 @@
 -- well-formed UTF-8, which the caller has checked.
 
 import data/bytes (len-i64)
-import data/machine (wrapping-add-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
-import encoding/buffer (copy, put, room)
-import encoding/decode (East, Iso, Reader, Single, User, Utf8, point, user-byte)
+import data/machine (wrapping-add-i64, wrapping-shr-i64, wrapping-sub-i64)
+import encoding/buffer (ascii8, copy, copy8, fits, last8, put, room)
+import encoding/decode (East, Iso, Reader, Single, User, Utf8, user-byte)
 import encoding/east as east
 import encoding/iso2022jp as iso
 import encoding/reference (put-reference, reference-size)
-import encoding/single-byte-data as single
+import encoding/single as single
 import encoding/utf8 as utf8
-import unicode/lookup (byte)
 
-export encoded-size, encoded, byte-of, code-of
+export encoded-size, encoded
 
--- | The bytes that mean character c, as one number with the first byte highest; -1 when none do. UTF-8 and
--- ISO-2022-JP are not asked here.
+-- | The bytes that mean character c, as one number with the first byte highest; -1 when none do. Only the
+-- readers with no loop of their own ask here.
 code-of: Reader -> I64 -> I64
 code-of r c = case r of
   East e -> if c < 0x80 then c else east/code e c
-  _ -> byte-of r c
-
--- | The byte that means character c in an encoding of single bytes, -1 when none does.
-byte-of: Reader -> I64 -> I64
-byte-of r c =
-  if c < 0x80 then c
-  else case r of
-    Single k -> search k c 0 128
-    User -> user-byte c
-    _ -> -1
-
--- | c among the entries of index k from lo up to hi, in order of code point.
-#[decreases(hi - lo)]
-search: I64 -> I64 -> I64 -> I64 -> I64
-search k c lo hi =
-  if lo < hi then
-    let mid = wrapping-shr-i64 (wrapping-add-i64 lo hi) 1 in
-    let j = byte single/order (wrapping-add-i64 (wrapping-shl-i64 k 7) mid) in
-    let p = point k j in
-    if p == c then wrapping-add-i64 0x80 j
-    else if lo <= mid && mid < hi then
-      if c < p then search k c lo mid else search k c (wrapping-add-i64 mid 1) hi
-    else -1
-  else -1
+  _ -> user-byte c
 
 -- | The bytes the text takes once encoded. When `strict`, a character at i that the encoding lacks
 -- makes it -1 - i; when not, it counts as an HTML character reference.
@@ -51,20 +27,22 @@ encoded-size: Reader -> Bool -> Bytes -> I64
 encoded-size r strict b = case r of
   Utf8 -> len-i64 b
   Iso -> iso/encoded-size strict b (len-i64 b) 0 0 0
-  _ -> size-loop r strict b (len-i64 b) 0 0
+  Single k -> single/encoded-size k strict b
+  _ -> size-loop r strict b (last8 b) (len-i64 b) 0 0
 
 #[decreases(n - i)]
-size-loop: Reader -> Bool -> Bytes -> I64 -> I64 -> I64 -> I64
-size-loop r strict b n i size =
+size-loop: Reader -> Bool -> (b: Bytes) -> (lim: { l: I64 | l + 8 <= len-i64 b }) -> I64 -> I64 -> I64 -> I64
+size-loop r strict b lim n i size =
   if i < n then
-    let c = utf8/scalar-at b i in
-    let v = code-of r c in
+    let run = ascii8 b lim i in
+    let c = (if run then 0 else utf8/scalar-at b i) in
+    let v = (if run then 0 else code-of r c) in
     let have = 0 <= v in
     if strict && not have then wrapping-sub-i64 (-1) i
     else
-      let next = wrapping-add-i64 i (utf8/scalar-width c) in
-      let more = wrapping-add-i64 size (if have then east/written v else reference-size c) in
-      if i < next && next <= n then size-loop r strict b n next more else more
+      let next = wrapping-add-i64 i (if run then 8 else utf8/scalar-width c) in
+      let more = wrapping-add-i64 size (if run then 8 else if have then east/written v else reference-size c) in
+      if i < next && next <= n then size-loop r strict b lim n next more else more
   else size
 
 -- | The text encoded into a new buffer of `size` bytes, as `encoded-size` gave it.
@@ -75,19 +53,25 @@ encoded r b size =
   let _ = (case r of
              Utf8 -> copy out 0 b 0 n
              Iso -> iso/encode b n 0 0 out 0
-             _ -> write-loop r b n 0 out 0) in
+             Single k -> single/encode k b out
+             _ -> write-loop r b (last8 b) n 0 out (last8 out) 0) in
   out
 
 #[decreases(n - i)]
-write-loop: Reader -> Bytes -> I64 -> I64 -> Bytes -> I64 -> Unit
-write-loop r b n i out o =
+write-loop: Reader -> (b: Bytes) -> (lim: { l: I64 | l + 8 <= len-i64 b }) -> I64 -> I64 -> (out: Bytes) -> (ol: { l: I64 | l + 8 <= len-i64 out }) -> I64 -> Unit
+write-loop r b lim n i out ol o =
   if i < n then
-    let c = utf8/scalar-at b i in
-    let v = code-of r c in
-    let _ = (if 0 <= v then put-code out o v else put-reference out o c) in
-    let next = wrapping-add-i64 i (utf8/scalar-width c) in
-    let at = wrapping-add-i64 o (if 0 <= v then east/written v else reference-size c) in
-    if i < next && next <= n then write-loop r b n next out at else ()
+    if ascii8 b lim i && fits ol o then
+      let _ = copy8 out ol o b lim i in
+      let next = wrapping-add-i64 i 8 in
+      if i < next && next <= n then write-loop r b lim n next out ol (wrapping-add-i64 o 8) else ()
+    else
+      let c = utf8/scalar-at b i in
+      let v = code-of r c in
+      let _ = (if 0 <= v then put-code out o v else put-reference out o c) in
+      let next = wrapping-add-i64 i (utf8/scalar-width c) in
+      let at = wrapping-add-i64 o (if 0 <= v then east/written v else reference-size c) in
+      if i < next && next <= n then write-loop r b lim n next out ol at else ()
   else ()
 
 -- | The 1, 2 or 4 bytes of a number of `code-of`, from o.

@@ -24,7 +24,9 @@ encoding/single-byte-data.cinch, for encodings 1 to 28:
 
     index   1 byte for each: its index's number (ISO-8859-8 and ISO-8859-8-I share one)
     points  for each index 128 entries of 3 bytes: the code point of byte 0x80 + entry, 0 for none
-    order   for each index 128 bytes: its entries in ascending order of code point
+    slots   for each index 512 bytes, one for each value of a hash of the code point; the entry of the
+            character whose place it is, 0 for none. No two characters of an index share a place
+    spreads  3 bytes for each index: the hash, (code point * (it >> 4) >> (it & 15)) & 511
 
 encoding/gb18030-data, big5-data, euc-kr-data, jis0208-data and jis0212-data .cinch, one for each
 large index (jis0212, which nothing is written in, has `points` alone):
@@ -39,6 +41,8 @@ large index (jis0212, which nothing is written in, has `points` alone):
     `shift-codes` and `shift-starts`; `katakana` is index ISO-2022-JP katakana, 3 bytes an entry.
     gb18030 has the encoder's own table among its codes, and the ranges of four bytes in `range-pointers`
     and `range-points`, 3 bytes an entry.
+
+A table of 3-byte or 4-byte entries ends in five more bytes, all 0.
 """
 import argparse
 import bisect
@@ -64,6 +68,9 @@ import data/string (String)
 export {names}
 '''
 LINE = re.compile(r'--.*|import data/string \(String\)|export [a-z, -]+|[a-z-]+: String|[a-z-]+ = "(?:[^"\\]|\\u\{[0-9A-F]+\})*"|')
+
+
+PAD = bytes(5)   # so that eight bytes can be loaded from the last 3-byte number of a table
 
 
 def number(n, width):
@@ -113,8 +120,17 @@ def index(path):
     return {int(row[0]): int(row[1], 16) for row in rows}
 
 
+def spread_of(table):
+    """The first multiplier and shift that give each character of a single-byte index a place of its own."""
+    for spread in range(16, 1 << 13):
+        places = {(c * (spread >> 4) >> (spread & 15)) & 511: k for k, c in table.items()}
+        if len(places) == len(table):
+            return spread, bytes(places.get(p, 0) for p in range(512))
+    sys.exit('no multiplier gives each character of a single-byte index a place of its own')
+
+
 def single_byte(standard):
-    files, which, points, order = [], b'', b'', b''
+    files, which, points, slots, spreads = [], b'', b'', b'', b''
     for name in ORDER[1:29]:
         file = 'index-' + name.lower().removesuffix('-i') + '.txt'
         if file not in files:
@@ -123,12 +139,14 @@ def single_byte(standard):
             if not table or min(table) < 0 or max(table) > 127 or not all(0x80 <= c <= 0xFFFF for c in table.values()):
                 sys.exit(f'{file} is not a single-byte index')
             if len(set(table.values())) != len(table):
-                sys.exit(f'{file} has a code point twice: which byte encodes it is not `order`\'s to say')
+                sys.exit(f'{file} has a code point twice: one place cannot say which byte encodes it')
             row = [table.get(k, 0) for k in range(128)]
             points += b''.join(number(c, 3) for c in row)
-            order += bytes(sorted(range(128), key=lambda k: (row[k], k)))
+            spread, places = spread_of(table)
+            slots += places
+            spreads += number(spread, 3)
         which += bytes([files.index(file)])
-    return {'index': which, 'points': points, 'order': order}
+    return {'index': which, 'points': points + PAD, 'slots': slots, 'spreads': spreads + PAD}
 
 
 def writing(codes):
@@ -136,11 +154,11 @@ def writing(codes):
     ordered = sorted(codes)
     out = b''.join(number(c & 63, 1) + number(codes[c], 3) for c in ordered)
     blocks = range((ordered[-1] >> 6) + 2)
-    return out, b''.join(number(bisect.bisect_left(ordered, k << 6), 3) for k in blocks)
+    return out + PAD, b''.join(number(bisect.bisect_left(ordered, k << 6), 3) for k in blocks) + PAD
 
 
 def reading(table):
-    return b''.join(number(table.get(p, 0), 3) for p in range(max(table) + 1))
+    return b''.join(number(table.get(p, 0), 3) for p in range(max(table) + 1)) + PAD
 
 
 def first(table, keep=lambda pointer: True):
@@ -173,8 +191,8 @@ def gb18030(standard):
         sys.exit('index gb18030 is not of the form its reader is written for')
     codes, starts = writing(codes | GB18030_ENCODER)
     return {'points': reading(table), 'codes': codes, 'starts': starts,
-            'range-pointers': b''.join(number(p, 3) for p in sorted(ranges)),
-            'range-points': b''.join(number(ranges[p], 3) for p in sorted(ranges))}
+            'range-pointers': b''.join(number(p, 3) for p in sorted(ranges)) + PAD,
+            'range-points': b''.join(number(ranges[p], 3) for p in sorted(ranges)) + PAD}
 
 
 def big5(standard):

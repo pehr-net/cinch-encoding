@@ -4,7 +4,8 @@
 -- follows it is read again when it is ASCII.
 
 import data/machine (
-  bit-and-i64, bit-or-i64, wrapping-add-i64, wrapping-mul-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
+  bit-and-i64, bit-and-u64, bit-or-i64, wrapping-add-i64, wrapping-mul-i64, wrapping-shl-i64, wrapping-shr-i64,
+  wrapping-shr-u64, wrapping-sub-i64, wrapping-u64-to-i64)
 import data/string (String)
 import encoding/big5-data as big5
 import encoding/buffer (byte-at)
@@ -13,7 +14,7 @@ import encoding/gb18030-data as gb
 import encoding/jis0208-data as jis
 import encoding/jis0212-data as jis0212
 import encoding/step (bad, good, with-accent)
-import unicode/lookup (byte, three)
+import encoding/table (low3, three, word)
 
 export East (..), step, code, written, jis-code, jis-point
 
@@ -59,7 +60,7 @@ pair a c p = if p == 0 then miss c else good 2 p
 -- | The code point in a table of rows of `width`, 0 for none.
 #[inline(always)]
 entry: String -> I64 -> I64 -> I64 -> I64
-entry points width row column = three points (wrapping-mul-i64 (wrapping-add-i64 (wrapping-mul-i64 row width) column) 3)
+entry points width row place = three points (wrapping-mul-i64 (wrapping-add-i64 (wrapping-mul-i64 row width) place) 3)
 
 -- | The column of a second byte c in the encodings that leave out 7F.
 #[inline(always)]
@@ -192,8 +193,8 @@ jis-code c = listed jis/codes jis/starts (if c == 0x2212 then 0xFF0D else c)
 -- the range is empty.
 listed: String -> String -> I64 -> I64
 listed codes starts c =
-  let k = wrapping-mul-i64 (wrapping-shr-i64 c 6) 3 in
-  search codes (bit-and-i64 c 63) (three starts k) (three starts (wrapping-add-i64 k 3))
+  let w = word starts (wrapping-mul-i64 (wrapping-shr-i64 c 6) 3) in
+  search codes (bit-and-i64 c 63) (low3 w) (low3 (wrapping-shr-u64 w 24))
 
 -- | The bytes beside the low bits v, among entries lo up to hi.
 #[decreases(hi - lo)]
@@ -201,9 +202,9 @@ search: String -> I64 -> I64 -> I64 -> I64
 search codes v lo hi =
   if lo < hi then
     let mid = wrapping-shr-i64 (wrapping-add-i64 lo hi) 1 in
-    let at = wrapping-shl-i64 mid 2 in
-    let p = byte codes at in
-    if p == v then three codes (wrapping-add-i64 at 1)
+    let w = word codes (wrapping-shl-i64 mid 2) in
+    let p = wrapping-u64-to-i64 (bit-and-u64 w 0x7F) in
+    if p == v then low3 (wrapping-shr-u64 w 8)
     else if lo <= mid && mid < hi then
       if v < p then search codes v lo mid else search codes v (wrapping-add-i64 mid 1) hi
     else -1

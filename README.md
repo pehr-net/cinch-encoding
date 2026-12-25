@@ -35,7 +35,8 @@ versions of it that must be refused:
 - **Reading is safe:** every access is in bounds, no input traps, every loop ends.
 - **No effects:** the library does no input or output and calls no C.
 
-Tested, and not proved: that the loops take the proved steps in order over a whole text; how many bytes one
+Tested, and not proved: that the loops take the proved steps in order over a whole text; the shortcuts for
+runs of ASCII; the standard library's vector validator, whose word that a whole text is UTF-8 is taken; how many bytes one
 U+FFFD stands for; labels and byte order marks; and every table. The check program goes through all the
 single-byte tables, and it writes every character of Unicode in each East Asian encoding and reads it
 back. The standard itself writes some characters as another's bytes, so these do not come back:
@@ -94,7 +95,7 @@ as checked; ours copies the one and checks the other.
 
 The modules of `encoding/` named `-data` hold string constants and nothing else.
 `tools/tables.py` makes them from the standard's files, and the conformance step makes them again
-and compares. They are read through cinch-unicode's `unicode/lookup`.
+and compares. `encoding/table` reads them.
 
 ## Working here
 
@@ -110,8 +111,8 @@ python3 ../cinch-ports/run.py source         # the standard, brought into scratc
 
 ## Layout
 
-- `encoding/`: the library. `buffer` holds every access to a byte; `utf8`, `label`, `east` (six East Asian
-  encodings), `iso2022jp`, `decode` and `encode` build on it, and `codec` is what callers import.
+- `encoding/`: the library. `buffer` holds every access to a byte and `table` every read of a table; `utf8`,
+  `label`, `single` (the single-byte encodings), `east` (six East Asian ones), `iso2022jp`, `decode` and `encode` build on it, and `codec` is what callers import.
 - `main.cinch`: the test suite. `testee.cinch`, `conformance/`: the judged run.
 - `cinch-encoding.cinch`, `conformance/routes/`: the exports to Rust and Python, and their cases.
 - `proofs/`: the check program, and a false version of each claim that must be refused.

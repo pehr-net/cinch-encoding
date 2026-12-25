@@ -121,6 +121,8 @@
    "entry": "main.cinch",
    "surface": [
     "encoding/buffer.cinch",
+    "encoding/table.cinch",
+    "encoding/single.cinch",
     "encoding/utf8.cinch",
     "encoding/label.cinch",
     "encoding/step.cinch",
@@ -138,6 +140,8 @@
    "entry": "main.cinch",
    "surface": [
     "encoding/buffer.cinch",
+    "encoding/table.cinch",
+    "encoding/single.cinch",
     "encoding/utf8.cinch",
     "encoding/label.cinch",
     "encoding/step.cinch",
@@ -155,6 +159,8 @@
    "entry": "main.cinch",
    "surface": [
     "encoding/buffer.cinch",
+    "encoding/table.cinch",
+    "encoding/single.cinch",
     "encoding/utf8.cinch",
     "encoding/label.cinch",
     "encoding/step.cinch",
@@ -175,10 +181,12 @@
    "excluded": "not stated: a caller must leave the bytes unchanged during a call"
   },
   "parser/bounds": {
-   "claim": "every byte read, written and copied is inside its buffer, on any bytes whatever: each goes through encoding/buffer, whose tests discharge the data/bytes preconditions, and a table is read through data/string's own test",
+   "claim": "every byte read, written and copied is inside its buffer, on any bytes whatever: each goes through encoding/buffer, whose tests discharge the data/bytes preconditions, and a table is read through data/string's own test or copied and read as any buffer is",
    "check": "proofs/check/library.cinch",
    "proved": [
     "encoding/buffer.cinch",
+    "encoding/table.cinch",
+    "encoding/single.cinch",
     "encoding/utf8.cinch",
     "encoding/label.cinch",
     "encoding/step.cinch",
@@ -196,6 +204,8 @@
    "check": "proofs/check/library.cinch",
    "proved": [
     "encoding/buffer.cinch",
+    "encoding/table.cinch",
+    "encoding/single.cinch",
     "encoding/utf8.cinch",
     "encoding/label.cinch",
     "encoding/step.cinch",
@@ -213,6 +223,8 @@
    "check": "proofs/check/library.cinch",
    "proved": [
     "encoding/buffer.cinch",
+    "encoding/table.cinch",
+    "encoding/single.cinch",
     "encoding/utf8.cinch",
     "encoding/label.cinch",
     "encoding/step.cinch",
@@ -231,10 +243,12 @@
   "parser/validator-matches-spec": {
    "claim": "a UTF-8 sequence's verdict is a length of 1 to 4 or an error; an accepted byte alone is below 80, and an accepted sequence of two to four bytes is the one way its character is written, and that character is no surrogate and at most U+10FFFF; so every overlong, surrogate, out-of-range, cut or stray sequence is refused; and in UTF-16 a half without its other half, and a unit or a pair the bytes end inside, is an error",
    "status": "partial",
-   "tested": "how many bytes one error covers, against the standard's own steps and the web platform tests; that valid-from goes on from each accepted sequence to the next; and its test of eight ASCII bytes at a time (conformance)",
+   "tested": "how many bytes one error covers, against the standard's own steps and the web platform tests; that valid-from goes on from each accepted sequence to the next; and its test of eight ASCII bytes at a time (conformance). valid-from first asks data/string's utf8-valid-from about the whole text and takes its yes, so that a whole text is well formed rests on the standard library's vector validator, which is tested here, not proved; where a text goes wrong is found by the sequences above",
    "check": "proofs/check/characters.cinch",
    "proved": [
     "encoding/buffer.cinch",
+    "encoding/table.cinch",
+    "encoding/single.cinch",
     "encoding/utf8.cinch",
     "encoding/step.cinch",
     "encoding/decode.cinch",
@@ -250,6 +264,8 @@
    "check": "proofs/check/characters.cinch",
    "proved": [
     "encoding/buffer.cinch",
+    "encoding/table.cinch",
+    "encoding/single.cinch",
     "encoding/utf8.cinch",
     "encoding/label.cinch",
     "encoding/step.cinch",
@@ -277,6 +293,19 @@
   "trusted-base": {
    "obligation-generation": {
     "relied_on_by": "every claim"
+   },
+   "source-meaning": {
+    "relied_on_by": "every claim"
+   },
+   "termination-checker": {
+    "relied_on_by": [
+     "parser/bounds",
+     "parser/no-fault",
+     "parser/terminates"
+    ]
+   },
+   "new-buffer-is-zero": {
+    "not_relied_on": "no claim is about a byte the library does not write: an answer's buffer has the size the first pass counted, and the second writes all of it. That it does is tested, every byte of every answer (conformance), not proved"
    },
    "arithmetic-checker": {
     "relied_on_by": [

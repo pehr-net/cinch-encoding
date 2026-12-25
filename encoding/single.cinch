@@ -1,0 +1,141 @@
+-- | The 28 encodings of single bytes. A byte's character is an entry of its index's table. A
+-- character's byte is found by a hash that gives each character of the index a place of its own
+-- (tools/tables.py): the entry there is the byte when it has that very character. Each call copies its
+-- index's tables once, and goes over the bytes twice: for the size and any refusal, then to write.
+
+import data/bytes (len-i64)
+import data/machine (
+  bit-and-i64, wrapping-add-i64, wrapping-i64-to-u32, wrapping-mul-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
+import encoding/buffer (ascii8, byte-at, copy8, fits, last8, put)
+import encoding/reference (put-reference, reference-size)
+import encoding/single-byte-data as data
+import encoding/table (copied, three, three-in)
+import encoding/utf8 (put-scalar, scalar-at, scalar-width)
+import unicode/lookup (byte)
+
+export index-of, points-of, slots-of, spread-of, character, byte-of
+export decoded-size, decode, encoded-size, encode
+
+-- | The index of the encoding n of encoding/label, from 1 to 28.
+index-of: I64 -> I64
+index-of n = byte data/index (wrapping-sub-i64 n 1)
+
+-- | The characters of index k, 3 bytes for each byte from 80 on.
+points-of: I64 -> Bytes
+points-of k = let at = wrapping-mul-i64 k 384 in copied data/points at (wrapping-add-i64 at 389)
+
+-- | The entry in each of the 512 places of index k.
+slots-of: I64 -> Bytes
+slots-of k = let at = wrapping-shl-i64 k 9 in copied data/slots at (wrapping-add-i64 at 512)
+
+-- | How index k spreads its characters: a multiplier, with a shift in the low four bits.
+spread-of: I64 -> I64
+spread-of k = three data/spreads (wrapping-mul-i64 k 3)
+
+-- | The character of byte a, which is 80 or more; 0 for none.
+#[inline(always)]
+character: (t: Bytes) -> (tl: { l: I64 | l + 8 <= len-i64 t }) -> I64 -> I64
+character t tl a = three-in t tl (wrapping-mul-i64 (wrapping-sub-i64 a 0x80) 3)
+
+-- | The byte that means character c, which is not ASCII; -1 when none does.
+#[inline(always)]
+byte-of: (t: Bytes) -> (tl: { l: I64 | l + 8 <= len-i64 t }) -> Bytes -> I64 -> I64 -> I64
+byte-of t tl slots spread c =
+  let hashed = wrapping-shr-i64 (wrapping-mul-i64 c (wrapping-shr-i64 spread 4)) (wrapping-i64-to-u32 (bit-and-i64 spread 15)) in
+  let a = wrapping-add-i64 0x80 (byte-at slots (bit-and-i64 hashed 511)) in
+  if character t tl a == c then a else -1
+
+-- Decoding -------------------------------------------------------------------------------------
+
+-- | The size of b from `from` on once decoded. When `strict`, a byte at i with no character makes it -1 - i.
+decoded-size: I64 -> Bool -> Bytes -> I64 -> I64
+decoded-size k strict b from =
+  let t = points-of k in
+  size-decoded t (last8 t) strict b (last8 b) (len-i64 b) from 0
+
+#[decreases(n - i)]
+size-decoded: (t: Bytes) -> (tl: { l: I64 | l + 8 <= len-i64 t }) -> Bool -> (b: Bytes) -> (lim: { l: I64 | l + 8 <= len-i64 b }) -> I64 -> I64 -> I64 -> I64
+size-decoded t tl strict b lim n i size =
+  if i < n then
+    let run = ascii8 b lim i in
+    let a = byte-at b i in
+    let c = (if run || a < 0x80 then a else character t tl a) in
+    if strict && c == 0 && a /= 0 then wrapping-sub-i64 (-1) i
+    else
+      let next = wrapping-add-i64 i (if run then 8 else 1) in
+      let more = wrapping-add-i64 size (if run then 8 else if c == 0 && a /= 0 then 3 else scalar-width c) in
+      if i < next && next <= n then size-decoded t tl strict b lim n next more else more
+  else size
+
+-- | b from `from` on, decoded to out.
+decode: I64 -> Bytes -> I64 -> Bytes -> Unit
+decode k b from out =
+  let t = points-of k in
+  write-decoded t (last8 t) b (last8 b) (len-i64 b) from out (last8 out) 0
+
+#[decreases(n - i)]
+write-decoded: (t: Bytes) -> (tl: { l: I64 | l + 8 <= len-i64 t }) -> (b: Bytes) -> (lim: { l: I64 | l + 8 <= len-i64 b }) -> I64 -> I64 -> (out: Bytes) -> (ol: { l: I64 | l + 8 <= len-i64 out }) -> I64 -> Unit
+write-decoded t tl b lim n i out ol o =
+  if i < n then
+    if ascii8 b lim i && fits ol o then
+      let _ = copy8 out ol o b lim i in
+      let next = wrapping-add-i64 i 8 in
+      if i < next && next <= n then write-decoded t tl b lim n next out ol (wrapping-add-i64 o 8) else ()
+    else
+      let a = byte-at b i in
+      let p = (if a < 0x80 then a else character t tl a) in
+      let c = (if p == 0 && a /= 0 then 0xFFFD else p) in
+      let _ = put-scalar out o c in
+      let next = wrapping-add-i64 i 1 in
+      if i < next && next <= n then write-decoded t tl b lim n next out ol (wrapping-add-i64 o (scalar-width c)) else ()
+  else ()
+
+-- Encoding -------------------------------------------------------------------------------------
+
+-- | The size of the text b once encoded. When `strict`, a character at i with no byte makes it -1 - i; when
+-- not, it counts as an HTML character reference.
+encoded-size: I64 -> Bool -> Bytes -> I64
+encoded-size k strict b =
+  let t = points-of k in
+  size-encoded t (last8 t) (slots-of k) (spread-of k) strict b (last8 b) (len-i64 b) 0 0
+
+#[decreases(n - i)]
+size-encoded: (t: Bytes) -> (tl: { l: I64 | l + 8 <= len-i64 t }) -> Bytes -> I64 -> Bool -> (b: Bytes) -> (lim: { l: I64 | l + 8 <= len-i64 b }) -> I64 -> I64 -> I64 -> I64
+size-encoded t tl slots spread strict b lim n i size =
+  if i < n then
+    if ascii8 b lim i then
+      let next = wrapping-add-i64 i 8 in
+      let more = wrapping-add-i64 size 8 in
+      if i < next && next <= n then size-encoded t tl slots spread strict b lim n next more else more
+    else
+      let c = scalar-at b i in
+      let have = c < 0x80 || 0 <= byte-of t tl slots spread c in
+      if strict && not have then wrapping-sub-i64 (-1) i
+      else
+        let next = wrapping-add-i64 i (scalar-width c) in
+        let more = wrapping-add-i64 size (if have then 1 else reference-size c) in
+        if i < next && next <= n then size-encoded t tl slots spread strict b lim n next more else more
+  else size
+
+-- | The text b, encoded to out.
+encode: I64 -> Bytes -> Bytes -> Unit
+encode k b out =
+  let t = points-of k in
+  write-encoded t (last8 t) (slots-of k) (spread-of k) b (last8 b) (len-i64 b) 0 out (last8 out) 0
+
+#[decreases(n - i)]
+write-encoded: (t: Bytes) -> (tl: { l: I64 | l + 8 <= len-i64 t }) -> Bytes -> I64 -> (b: Bytes) -> (lim: { l: I64 | l + 8 <= len-i64 b }) -> I64 -> I64 -> (out: Bytes) -> (ol: { l: I64 | l + 8 <= len-i64 out }) -> I64 -> Unit
+write-encoded t tl slots spread b lim n i out ol o =
+  if i < n then
+    if ascii8 b lim i && fits ol o then
+      let _ = copy8 out ol o b lim i in
+      let next = wrapping-add-i64 i 8 in
+      if i < next && next <= n then write-encoded t tl slots spread b lim n next out ol (wrapping-add-i64 o 8) else ()
+    else
+      let c = scalar-at b i in
+      let v = (if c < 0x80 then c else byte-of t tl slots spread c) in
+      let _ = (if 0 <= v then put out o v else put-reference out o c) in
+      let next = wrapping-add-i64 i (scalar-width c) in
+      let at = wrapping-add-i64 o (if 0 <= v then 1 else reference-size c) in
+      if i < next && next <= n then write-encoded t tl slots spread b lim n next out ol at else ()
+  else ()

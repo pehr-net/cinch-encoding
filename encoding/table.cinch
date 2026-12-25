@@ -1,0 +1,40 @@
+-- | Reading the tables kept in the -data modules: numbers of 7 bits to a byte, a number at a load. Each
+-- table ends in five bytes of zeros (tools/tables.py), so its last entry has eight bytes to load.
+-- A read past a table's end gives 0.
+
+import data/bytes (len-i64)
+import data/machine (bit-and-u64, bit-or-u64, wrapping-shr-u64, wrapping-u64-to-i64)
+import data/nat as nat
+import data/string (String, load-le64-at, slice-bytes, to-bytes)
+import encoding/buffer (word-at)
+
+export three, word, low3, copied, three-in
+
+-- | The number in the lowest three bytes of w.
+#[inline(always)]
+low3: U64 -> I64
+low3 w =
+  wrapping-u64-to-i64
+    (bit-or-u64 (bit-and-u64 w 0x7F)
+      (bit-or-u64 (bit-and-u64 (wrapping-shr-u64 w 1) 0x3F80) (bit-and-u64 (wrapping-shr-u64 w 2) 0x1FC000)))
+
+-- | Eight bytes from i as they lie.
+#[inline(always)]
+word: String -> I64 -> U64
+word t i = load-le64-at t i
+
+-- | The number in three bytes from i.
+#[inline(always)]
+three: String -> I64 -> I64
+three t i = low3 (load-le64-at t i)
+
+-- | A copy of the bytes from `from` up to `to`. A loop that reads a table once for each character reads
+-- it faster from a buffer of its own than from a string.
+copied: String -> I64 -> I64 -> Bytes
+copied t from to =
+  if 0 <= from && 0 <= to then to-bytes (slice-bytes t (nat/from-i64 from) (nat/from-i64 to)) else to-bytes ""
+
+-- | The number in three bytes from i of a copy.
+#[inline(always)]
+three-in: (t: Bytes) -> (lim: { l: I64 | l + 8 <= len-i64 t }) -> I64 -> I64
+three-in t lim i = low3 (word-at t lim i)

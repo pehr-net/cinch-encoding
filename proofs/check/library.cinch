@@ -9,6 +9,8 @@ import encoding/codec (decode, decode-strict, encode)
 import encoding/decode
 import encoding/encode
 import encoding/label (for-label)
+import encoding/single
+import encoding/table
 import encoding/utf8
 
 main: [IO] Int

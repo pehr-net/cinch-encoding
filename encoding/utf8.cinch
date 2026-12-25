@@ -6,6 +6,8 @@
 import data/machine (
   bit-and-i64, bit-or-i64, eq-i64, lt-i64, wrapping-add-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
 import data/bytes (len-i64)
+import data/nat as nat
+import data/string (utf8-valid-from)
 import encoding/buffer (ascii8, byte-at, copy, last8, put)
 
 export valid-from, repaired-size, repair, scalar-at, scalar-width, put-scalar
@@ -88,9 +90,11 @@ sequence b i =
     let e = (if a < 0xF0 then 0 else byte-at b (wrapping-add-i64 i 3)) in
     sequence-of a (byte-at b (wrapping-add-i64 i 1)) d e
 
--- | The first position from i on where b[.. n) is not well formed; n when all of it is.
+-- | The first position from i on where b[.. n) is not well formed; n when all of it is. The standard
+-- library says at once whether all is well formed; when not, the position is looked for.
 valid-from: Bytes -> I64 -> I64 -> I64
-valid-from b n i = valid-loop b (last8 b) n i
+valid-from b n i =
+  if 0 <= i && n == len-i64 b && utf8-valid-from b (nat/from-i64 i) then n else valid-loop b (last8 b) n i
 
 #[decreases(n - i)]
 valid-loop: (b: Bytes) -> (lim: { l: I64 | l + 8 <= len-i64 b }) -> I64 -> I64 -> I64
@@ -105,7 +109,7 @@ valid-loop b lim n i =
 #[decreases(n - i)]
 repaired-size: Bytes -> I64 -> I64 -> I64 -> I64
 repaired-size b n i size =
-  let bad = valid-from b n i in
+  let bad = valid-loop b (last8 b) n i in
   let kept = wrapping-add-i64 size (wrapping-sub-i64 bad i) in
   if bad < n then
     let next = wrapping-sub-i64 bad (sequence b bad) in
@@ -116,7 +120,7 @@ repaired-size b n i size =
 #[decreases(n - i)]
 repair: Bytes -> I64 -> I64 -> Bytes -> I64 -> Unit
 repair b n i out o =
-  let bad = valid-from b n i in
+  let bad = valid-loop b (last8 b) n i in
   let _ = copy out o b i bad in
   if bad < n then
     let next = wrapping-sub-i64 bad (sequence b bad) in

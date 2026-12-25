@@ -4,7 +4,7 @@
     python3 -I judge.py judge SRC QUESTIONS ANSWERS [CRATE]  judge the answers, and the crate's beside them
 
 With RESULT in the environment the second also writes that file: the suite, how many questions every judge
-agrees on, and each judge's own count (conformance/result.json).
+agrees on, and each judge's own count (conformance/result.json), with the commit in PORT_COMMIT when there is one.
 
 SRC holds the fetched upstreams. Three judges:
 
@@ -26,7 +26,8 @@ at each length; every byte of every single-byte encoding; every BMP character an
 into every encoding that writes them; for the multi-byte encodings
 what `multibyte_questions` says; every label, with white space, in capitals and one letter wrong; marks of
 each encoding before each other, under each of the three rules for marks; random text, damaged, from a fixed seed; and
-one text of 3 MB in each of five encodings, whole and with its last byte malformed.
+one text of 3 MB in each of five encodings, whole and with its last byte malformed; UTF-8 with a single fault at
+each of 131 places; and one character or bad byte at each place around runs of ASCII.
 
 The library answers each question again with its answer's own size as the limit, and one byte less
 (testee.cinch).
@@ -361,6 +362,8 @@ def questions(src):
                 for op in (DECODE, STRICT, KEPT, KEPT_STRICT, DROPPED):
                     yield op, b.encode(), data
     yield from long_texts()
+    yield from single_faults(broken.values())
+    yield from runs(standard)
     rng = random.Random(28)
     for _ in range(4000):
         text = ''.join(rng.choice(letters) if rng.random() < rng.choice((0.02, 0.5)) else chr(rng.randrange(32, 127))
@@ -370,6 +373,48 @@ def questions(src):
             for _ in range(rng.randrange(3)):
                 data[rng.randrange(len(data))] = rng.randrange(256)
             yield rng.randrange(2), label, bytes(data[:rng.randrange(len(data) + 1)] if rng.random() < 0.3 else data)
+
+
+def single_faults(broken):
+    """UTF-8 with one fault, at every place across more than two blocks of 64 bytes: a validator that goes by
+    blocks may miss one where they meet. And the same texts without it."""
+    for around in ('a', 'é', '漢', '😀'):
+        unit = around.encode()
+        for at in range(131):
+            before = b'x' * (at % len(unit)) + unit * (at // len(unit))
+            for s in map(bytes.fromhex, broken):
+                yield STRICT, b'utf-8', before + s + unit * 5
+            yield STRICT, b'utf-8', before + unit * 5
+            for cut in range(1, len(unit)):
+                yield STRICT, b'utf-8', before + unit * 5 + unit[:cut]
+
+
+def runs(standard):
+    """One character, or one malformed byte, at every place around runs of ASCII, which are read eight bytes at a time;
+    and runs alone in `replacement`, which refuses them too."""
+    for n in (1, 7, 8, 9, 16, 24):
+        for op in (DECODE, STRICT):
+            yield op, b'replacement', b'a' * n
+    for name in [*standard.single, *multibyte.NAMES, 'x-user-defined', 'UTF-16LE', 'UTF-16BE']:
+        codec = {'UTF-16LE': 'utf-16-le', 'UTF-16BE': 'utf-16-be'}.get(name)
+        if name == 'x-user-defined':
+            can = ['\uF780', '\uF7FF']
+        elif codec:
+            can = ['\x80', 'ÿ', 'Ā', '漢', '😀']
+        else:
+            can = [c for c in map(chr, range(0x80, 0x10000, 7)) if not 0xD800 <= ord(c) < 0xE000 and writable(standard, name, c)][::40][:5]
+        for before in range(19):
+            for after in (0, 1, 7, 8, 9, 17):
+                for c in [*can, '\0']:
+                    text = 'a' * before + c + 'b' * after
+                    data = text.encode(codec) if codec else standard.encode(name, text, 'fatal')
+                    for op in (DECODE, STRICT):
+                        yield op, name.encode(), data
+                        yield op, name.encode(), data[:before] + b'\xff' + data[before:]
+                    if not codec:
+                        for op in (ENCODE, ENCODE_STRICT):
+                            yield op, name.encode(), text.encode()
+                            yield op, name.encode(), ('a' * before + '\u0F00' + 'b' * after).encode()
 
 
 def long_texts():
@@ -566,6 +611,7 @@ def judge(src, asked, ours, crate):
         Path(os.environ['RESULT']).write_text(json.dumps({
             'suite': "the Encoding Standard's own steps on every question, the web platform tests' cases and Python's decoders",
             'passed': len(asked) - len(missed), 'total': len(asked), 'date': datetime.date.today().isoformat(),
+            **({'port_commit': os.environ['PORT_COMMIT']} if os.environ.get('PORT_COMMIT') else {}),
             'sections': sections}, indent=1) + '\n')
     print('\n'.join(wrong[:40]))
     print('all agree' if not wrong else f'{len(wrong)} disagree')

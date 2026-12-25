@@ -2,10 +2,10 @@
 -- outside it does nothing, so no caller's arithmetic can leave a buffer.
 
 import data/bytes as bytes
-import data/machine (bit-and-u64, eq-u64, u8-to-i64, wrapping-i64-to-u8, wrapping-sub-i64)
+import data/machine (bit-and-u64, eq-u64, u8-to-i64, wrapping-i64-to-u8, wrapping-sub-i64, wrapping-u64-to-u32)
 import data/nat as nat
 
-export byte-at, put, copy, room, last8, ascii8
+export byte-at, put, copy, room, last8, last8-if, word-at, ascii8, fits, copy8, put4
 
 -- | The byte at i, or -1 outside b.
 #[inline(always)]
@@ -43,8 +43,32 @@ last8 b =
     nat/to-i64 lim-n
   else -8
 
+-- | `last8`, or -8, which no position is under, when not `on`.
+last8-if: Bool -> (b: Bytes) -> { lim: I64 | lim + 8 <= bytes/len-i64 b }
+last8-if on b = if on then last8 b else -8
+
+-- | The eight bytes from i, the first one lowest; 0 when they are not all in b.
+#[inline(always)]
+word-at: (b: Bytes) -> (lim: { l: I64 | l + 8 <= bytes/len-i64 b }) -> I64 -> U64
+word-at b lim i = if 0 <= i && i <= lim then bytes/load-le64-at b i else 0
+
 -- | Whether the eight bytes from i are in b and all ASCII.
 #[inline(always)]
 ascii8: (b: Bytes) -> (lim: { l: I64 | l + 8 <= bytes/len-i64 b }) -> I64 -> Bool
 ascii8 b lim i =
   if 0 <= i && i <= lim then eq-u64 (bit-and-u64 (bytes/load-le64-at b i) 0x8080808080808080) 0 else False
+
+-- | Whether eight bytes from o are in the buffer that `last8` gave lim for.
+#[inline(always)]
+fits: I64 -> I64 -> Bool
+fits lim o = 0 <= o && o <= lim
+
+-- | The eight bytes of b from i, written to out from o.
+#[inline(always)]
+copy8: (out: Bytes) -> (ol: { l: I64 | l + 8 <= bytes/len-i64 out }) -> I64 -> (b: Bytes) -> (lim: { l: I64 | l + 8 <= bytes/len-i64 b }) -> I64 -> Unit
+copy8 out ol o b lim i = if 0 <= o && o <= ol then bytes/store-le64-at out o (word-at b lim i) else ()
+
+-- | The low four bytes of w, written to out from o when there is room for eight.
+#[inline(always)]
+put4: (out: Bytes) -> (ol: { l: I64 | l + 8 <= bytes/len-i64 out }) -> I64 -> U64 -> Unit
+put4 out ol o w = if 0 <= o && o <= ol then bytes/store-le32-at out o (wrapping-u64-to-u32 w) else ()

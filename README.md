@@ -4,7 +4,7 @@ The character encodings of the web, by the WHATWG [Encoding Standard](https://en
 [Cinch](https://github.com/iand675/cinch): the job the Rust crate
 [encoding_rs](https://github.com/hsivonen/encoding_rs) does for Firefox. **Status: in development.
 The library compiles and passes its tests and conformance run. It is slow: counted in
-instructions, not timed, it takes 2 to 550 times what encoding_rs does, and 15 to 90 times in 17 of the 28 cases (below).
+instructions, not timed, it takes 1.3 to 29 times what encoding_rs does, and more than 10 times in 15 of the 28 cases (below).
 The Rust and Python packages have not been built.**
 
 ## What works
@@ -16,7 +16,7 @@ The Rust and Python packages have not been built.**
 | UTF-16LE, UTF-16BE, byte order marks | works |
 | The 28 single-byte encodings, x-user-defined and replacement, both ways | works |
 | gb18030, GBK, Big5, EUC-KR, EUC-JP, Shift_JIS, ISO-2022-JP, both ways | works |
-| Decoding a stream in pieces; encoding_rs's `mem` functions | not planned at first |
+| Decoding a stream in pieces; encoding_rs's `mem` functions | not written yet |
 
 The library is `encoding/codec`: `decode`, `decode-strict`, `encode` and `encode-strict`, from bytes to
 bytes, with UTF-8 as the text. Rust and Python call it through `cinch-encoding.cinch`
@@ -47,7 +47,7 @@ back. The standard itself writes some characters as another's bytes, so these do
 | EUC-JP, Shift_JIS | U+00A5 and U+203E, read as `\` and `~`; U+2212, read as U+FF0D |
 | ISO-2022-JP | the 63 half-width katakana, read as full-width; U+2212, read as U+FF0D |
 
-The `conformance` step asks the library about 185,000 questions. Its judges:
+The `conformance` step asks the library 294,506 questions. Its judges:
 
 - the web platform tests' own cases, and the standard's steps run as a program. For the rules (errors, marks, U+FFFD)
   these are a real check. For the tables they only show faithful copying, since their answers come
@@ -80,13 +80,13 @@ Instructions for each byte that goes in, counted by callgrind on texts of about 
 
 | | Text | Ours | encoding_rs 0.8.44 |
 | --- | --- | --- | --- |
-| check UTF-8 | English | 5.63 | 0.14 |
-| check UTF-8 | Chinese | 50.83 | 0.84 |
-| decode UTF-16LE | English | 308.00 | 4.00 |
-| decode windows-1252 | English | 446.00 | 0.81 |
-| decode gb18030 | Chinese | 738.77 | 29.15 |
-| encode windows-1251 | Russian | 3083.38 | 28.10 |
-| encode Big5 | Chinese, traditional | 1211.04 | 663.60 |
+| check UTF-8 | English | 0.36 | 0.14 |
+| check UTF-8 | Chinese | 2.91 | 0.84 |
+| decode UTF-16LE | English | 32.50 | 4.00 |
+| decode windows-1252 | English | 23.13 | 0.81 |
+| decode gb18030 | Chinese | 623.31 | 29.15 |
+| encode windows-1251 | Russian | 352.60 | 28.10 |
+| encode Big5 | Chinese, traditional | 874.21 | 663.60 |
 
 encoding_rs returns a text that is valid UTF-8 already as it stands, without a copy, and takes the text it encodes
 as checked; ours copies the one and checks the other.

@@ -3,8 +3,8 @@
 The character encodings of the web, by the WHATWG [Encoding Standard](https://encoding.spec.whatwg.org/), in
 [Cinch](https://github.com/iand675/cinch): the job the Rust crate
 [encoding_rs](https://github.com/hsivonen/encoding_rs) does for Firefox. **Status: in development.
-The library compiles and passes its tests and conformance run. Its speed has not been measured, and the Rust and Python
-packages have not been built.**
+The library compiles and passes its tests and conformance run. It is slow: on most encodings it takes 15 to 90 times the
+instructions encoding_rs does (below). The Rust and Python packages have not been built.**
 
 ## What works
 
@@ -68,7 +68,26 @@ The `conformance` step asks the library about 185,000 questions. Its judges:
   different characters for a symbol such as the wave dash. Characters Python lacks are not compared.
 
 The compiled library agrees with every judge ([the verdict](conformance/verdict.txt)). The questions include
-texts of 3 MB in five encodings, whole and with the last byte malformed. No speed has been measured.
+texts of 3 MB in five encodings, whole and with the last byte malformed.
+
+
+## Speed
+
+Instructions for each byte that goes in, counted by callgrind on texts of about 1 MB (the `count` step,
+[bench/count.md](bench/count.md) has every row). A count is not a time, and no time has been measured.
+
+| | Text | Ours | encoding_rs 0.8.44 |
+| --- | --- | --- | --- |
+| check UTF-8 | English | 5.63 | 0.14 |
+| check UTF-8 | Chinese | 50.83 | 0.84 |
+| decode UTF-16LE | English | 308.00 | 4.00 |
+| decode windows-1252 | English | 446.00 | 0.81 |
+| decode gb18030 | Chinese | 738.77 | 29.15 |
+| encode windows-1251 | Russian | 3083.38 | 28.10 |
+| encode Big5 | Chinese, traditional | 1211.04 | 663.60 |
+
+encoding_rs returns a text that is valid UTF-8 already as it stands, without a copy, and takes the text it encodes
+as checked; ours copies the one and checks the other.
 
 ## Tables
 

@@ -1,0 +1,50 @@
+-- | Does one thing to one file, once, for bench/count.py to count:
+--
+--   one OP LABEL FILE
+--
+-- OP is `decode`, `encode`, `valid` (how much of the file is UTF-8), or `read`, which only reads the
+-- file: what the others cost beyond it is the library's. Prints the size of the answer. Exit status: 0
+-- done; 1 refused; 64 a bad command line, a label the standard lacks or a file that cannot be read.
+
+import data/bytes as bytes
+import data/core (Cons, Err, Nil, None, Ok, Some)
+import data/path (from-string)
+import data/result (Result)
+import data/string as string
+import effect/fs (read)
+import effect/process (args)
+import encoding/codec (Refusal, decode, encode)
+import encoding/label (Encoding, for-label)
+import encoding/utf8 (valid-from)
+
+told: I64 -> [IO] Int
+told n = do
+  _ <- ioWrite (string/to-bytes (string/from-i64 n))
+  0
+
+sized: Result Refusal Bytes -> [IO] Int
+sized r = case r of
+  Ok b -> told (bytes/len-i64 b)
+  Err _ -> 1
+
+run: String -> Encoding -> Bytes -> [IO] Int
+run op e b =
+  if op == "decode" then sized (decode e b (-1))
+  else if op == "encode" then sized (encode e b (-1))
+  else if op == "valid" then told (valid-from b (bytes/len-i64 b) 0)
+  else if op == "read" then told (bytes/len-i64 b)
+  else 64
+
+main: [IO] Int
+main = do
+  words <- args
+  case words of
+    Ok (Cons op (Cons label (Cons path Nil))) -> do
+      got <- read (from-string path)
+      let name = string/to-bytes label
+      case got of
+        Ok b -> (case for-label name (bytes/len-i64 name) of
+          Some e -> run op e b
+          None -> 64)
+        Err _ -> 64
+    _ -> 64

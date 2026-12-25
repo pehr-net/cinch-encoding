@@ -8,6 +8,11 @@
   "encoding",
   "main.cinch",
   "testee.cinch",
+  "bench/one.cinch",
+  "bench/count.py",
+  "competitors/Cargo.toml",
+  "competitors/Cargo.lock",
+  "competitors/src",
   "conformance/judge.py",
   "conformance/multibyte.py",
   "conformance/routes",
@@ -71,6 +76,23 @@
     {
      "from": "conformance-result.json",
      "to": "conformance/result.json",
+     "as": "file"
+    }
+   ]
+  },
+  "lock": {
+   "help": "download encoding_rs and what it needs from crates.io, and print competitors/Cargo.lock, which pins them; runs none of it",
+   "sandbox": "fetch",
+   "script": "steps/lock.sh"
+  },
+  "count": {
+   "help": "the instructions ours and encoding_rs take for each byte of a text, by callgrind, into bench/count.md; argument: the optimisation level (2)",
+   "sandbox": "build",
+   "script": "steps/count.sh",
+   "bring_back": [
+    {
+     "from": "count.md",
+     "to": "bench/",
      "as": "file"
     }
    ]

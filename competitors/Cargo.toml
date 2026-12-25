@@ -1,0 +1,14 @@
+# encoding_rs, the Rust crate this library is compared with, doing what bench/one.cinch does.
+[package]
+name = "encoding-competitors"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+encoding_rs = "=0.8.44"
+
+[profile.release]
+panic = "abort"

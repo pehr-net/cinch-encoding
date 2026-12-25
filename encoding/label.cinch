@@ -2,12 +2,12 @@
 -- Standard's (encoding/label-data.cinch).
 
 import data/core (None, Option, Some)
-import data/machine (wrapping-add-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
+import data/machine (bit-or-i64, wrapping-add-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
 import data/nat (from-i64)
 import data/string (String, slice-bytes)
 import encoding/buffer (byte-at)
 import encoding/label-data (label-at, labels, name-at, names, owner)
-import unicode/lookup (byte, two)
+import unicode/lookup (byte)
 
 export Encoding, number, encoding-of, name, for-label, output-encoding, as-utf8, as-utf16be, as-utf16le
 
@@ -33,6 +33,10 @@ as-utf16be = Encoding 37
 
 as-utf16le: Encoding
 as-utf16le = Encoding 38
+
+-- | The number in two bytes of a table from i, 7 bits to a byte.
+two: String -> I64 -> I64
+two t i = bit-or-i64 (byte t i) (wrapping-shl-i64 (byte t (wrapping-add-i64 i 1)) 7)
 
 -- | The encoding's name, as the standard spells it.
 name: Encoding -> String

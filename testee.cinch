@@ -85,16 +85,24 @@ answer op label b = case for-label label (bytes/len-i64 label) of
 each: Bytes -> I64 -> I64 -> [IO] Int
 each b n i =
   if i == n then 0
-  else do
-    let label-size = byte-at b (wrapping-add-i64 i 1)
-    let size = bit-or-i64 (byte-at b (wrapping-add-i64 i 2)) (bit-or-i64 (wrapping-shl-i64 (byte-at b (wrapping-add-i64 i 3)) 8) (wrapping-shl-i64 (byte-at b (wrapping-add-i64 i 4)) 16))
-    let at = wrapping-add-i64 i 5
-    let from = wrapping-add-i64 at label-size
-    let next = wrapping-add-i64 from size
-    if at <= n && at <= from && from <= next && next <= n then do
-      _ <- ioWrite (answer (byte-at b i) (part b at label-size) (part b from size))
-      each b n next
+  else
+    let label-size = byte-at b (wrapping-add-i64 i 1) in
+    let low = byte-at b (wrapping-add-i64 i 2) in
+    let middle = wrapping-shl-i64 (byte-at b (wrapping-add-i64 i 3)) 8 in
+    let high = wrapping-shl-i64 (byte-at b (wrapping-add-i64 i 4)) 16 in
+    let size = bit-or-i64 low (bit-or-i64 middle high) in
+    let at = wrapping-add-i64 i 5 in
+    let from = wrapping-add-i64 at label-size in
+    let next = wrapping-add-i64 from size in
+    if at <= n && at <= from && from <= next && next <= n then
+      write-then b n next (answer (byte-at b i) (part b at label-size) (part b from size))
     else 2
+
+#[diverges]
+write-then: Bytes -> I64 -> I64 -> Bytes -> [IO] Int
+write-then b n next a = do
+  _ <- ioWrite a
+  each b n next
 
 main: [IO] Int
 main = do

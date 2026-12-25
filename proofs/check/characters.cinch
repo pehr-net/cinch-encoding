@@ -130,19 +130,21 @@ four-only-from a c d e ok = by bv_decide
 proof four-only-to: (a: I64) -> (c: I64) -> (d: I64) -> (e: I64) -> (ok: eq-i64 (sequence-of a c d e) 4 == True) -> le-i64 (join4 a c d e) 0x10FFFF == True
 four-only-to a c d e ok = by bv_decide
 
--- A step's three parts -------------------------------------------------------------------------
+-- A step's parts ------------------------------------------------------------------------------
+-- A mask stands for a bound: `bit-and-i64 c 0x1FFFFF` is every c of 21 bits, which every character has, and
+-- `bit-and-i64 w 0xFF` every w of a byte, where a step takes at most 4 bytes.
 
-proof step-taken: (w: I64) -> (c: I64) -> (w-lo: le-i64 0 w == True) -> (w-hi: le-i64 w 0x7FFFFFFFFF == True) -> (lo: le-i64 0 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> taken (good w c) == w
-step-taken w c w-lo w-hi lo hi = by bv_decide
+proof step-taken: (w: I64) -> (c: I64) -> taken (good (bit-and-i64 w 0xFF) (bit-and-i64 c 0x1FFFFF)) == bit-and-i64 w 0xFF
+step-taken w c = by bv_decide
 
-proof step-character: (w: I64) -> (c: I64) -> (lo: le-i64 0 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> character (good w c) == c
-step-character w c lo hi = by bv_decide
+proof step-character: (w: I64) -> (c: I64) -> character (good w (bit-and-i64 c 0x1FFFFF)) == bit-and-i64 c 0x1FFFFF
+step-character w c = by bv_decide
 
-proof step-well-formed: (w: I64) -> (c: I64) -> (lo: le-i64 0 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> malformed (good w c) == 0
-step-well-formed w c lo hi = by bv_decide
+proof step-well-formed: (w: I64) -> (c: I64) -> malformed (good w (bit-and-i64 c 0x1FFFFF)) == 0
+step-well-formed w c = by bv_decide
 
-proof error-taken: (w: I64) -> (w-lo: le-i64 0 w == True) -> (w-hi: le-i64 w 0x7FFFFFFFFF == True) -> taken (bad w) == w
-error-taken w w-lo w-hi = by bv_decide
+proof error-taken: (w: I64) -> taken (bad (bit-and-i64 w 0xFF)) == bit-and-i64 w 0xFF
+error-taken w = by bv_decide
 
 proof error-character: (w: I64) -> character (bad w) == 0xFFFD
 error-character w = by bv_decide
@@ -150,23 +152,23 @@ error-character w = by bv_decide
 proof error-malformed: (w: I64) -> malformed (bad w) == 0x200000
 error-malformed w = by bv_decide
 
-proof accent-back: (w: I64) -> (c: I64) -> (k: I64) -> (lo: le-i64 0 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> (k-lo: le-i64 0 k == True) -> (k-hi: le-i64 k 3 == True) -> accent (with-accent (good w c) k) == k
-accent-back w c k lo hi k-lo k-hi = by bv_decide
+proof accent-back: (w: I64) -> (c: I64) -> (k: I64) -> accent (with-accent (good w (bit-and-i64 c 0x1FFFFF)) (bit-and-i64 k 3)) == bit-and-i64 k 3
+accent-back w c k = by bv_decide
 
-proof accent-none: (w: I64) -> (c: I64) -> (lo: le-i64 0 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> accent (good w c) == 0
-accent-none w c lo hi = by bv_decide
+proof accent-none: (w: I64) -> (c: I64) -> accent (good w (bit-and-i64 c 0x1FFFFF)) == 0
+accent-none w c = by bv_decide
 
 proof accent-no-error: (w: I64) -> accent (bad w) == 0
 accent-no-error w = by bv_decide
 
-proof accent-character: (s: I64) -> (k: I64) -> (k-lo: le-i64 0 k == True) -> (k-hi: le-i64 k 3 == True) -> character (with-accent s k) == character s
-accent-character s k k-lo k-hi = by bv_decide
+proof accent-character: (s: I64) -> (k: I64) -> character (with-accent s (bit-and-i64 k 3)) == character s
+accent-character s k = by bv_decide
 
-proof accent-well-formed: (s: I64) -> (k: I64) -> (k-lo: le-i64 0 k == True) -> (k-hi: le-i64 k 3 == True) -> malformed (with-accent s k) == malformed s
-accent-well-formed s k k-lo k-hi = by bv_decide
+proof accent-well-formed: (s: I64) -> (k: I64) -> malformed (with-accent s (bit-and-i64 k 3)) == malformed s
+accent-well-formed s k = by bv_decide
 
-proof accent-taken: (s: I64) -> (k: I64) -> (k-lo: le-i64 0 k == True) -> (k-hi: le-i64 k 3 == True) -> taken (with-accent s k) == taken s
-accent-taken s k k-lo k-hi = by bv_decide
+proof accent-taken: (s: I64) -> (k: I64) -> taken (with-accent s (bit-and-i64 k 3)) == taken s
+accent-taken s k = by bv_decide
 
 -- UTF-16 ---------------------------------------------------------------------------------------
 -- The library writes no UTF-16, as the standard has it, so `first-half` and `second-half` restate how
@@ -181,29 +183,41 @@ second-half c = wrapping-add-i64 0xDC00 (bit-and-i64 (wrapping-sub-i64 c 0x10000
 proof unit-back: (u: I64) -> (lo: le-i64 0 u == True) -> (hi: le-i64 u 0xFFFF == True) -> unit-of (stored (wrapping-shr-i64 u 8)) (stored u) == u
 unit-back u lo hi = by bv_decide
 
-proof unit-low-back: (c: I64) -> (v: I64) -> (left: I64) -> (lo: le-i64 0 c == True) -> (hi: lt-i64 c 0xD800 == True) -> unit-step c v left == good 2 c
-unit-low-back c v left lo hi = by bv_decide
+-- Masks again: the four `low` lemmas take every unit from 0 to D7FF between them, and `high` every one from E000 to FFFF.
+-- `pair-back` takes every character from U+10000 to U+10FFFF. -1 is what the library passes for a unit that is not there.
 
-proof unit-high-back: (c: I64) -> (v: I64) -> (left: I64) -> (lo: le-i64 0xE000 c == True) -> (hi: le-i64 c 0xFFFF == True) -> unit-step c v left == good 2 c
-unit-high-back c v left lo hi = by bv_decide
+proof unit-low-a-back: (x: I64) -> (v: I64) -> (left: I64) -> unit-step (bit-and-i64 x 0x7FFF) v left == good 2 (bit-and-i64 x 0x7FFF)
+unit-low-a-back x v left = by bv_decide
 
-proof pair-back: (c: I64) -> (left: I64) -> (lo: le-i64 0x10000 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> unit-step (first-half c) (second-half c) left == good 4 c
-pair-back c left lo hi = by bv_decide
+proof unit-low-b-back: (x: I64) -> (v: I64) -> (left: I64) -> unit-step (bit-or-i64 0x8000 (bit-and-i64 x 0x3FFF)) v left == good 2 (bit-or-i64 0x8000 (bit-and-i64 x 0x3FFF))
+unit-low-b-back x v left = by bv_decide
 
-proof second-alone-refused: (u: I64) -> (v: I64) -> (left: I64) -> (lo: le-i64 0xDC00 u == True) -> (hi: le-i64 u 0xDFFF == True) -> unit-step u v left == bad 2
-second-alone-refused u v left lo hi = by bv_decide
+proof unit-low-c-back: (x: I64) -> (v: I64) -> (left: I64) -> unit-step (bit-or-i64 0xC000 (bit-and-i64 x 0xFFF)) v left == good 2 (bit-or-i64 0xC000 (bit-and-i64 x 0xFFF))
+unit-low-c-back x v left = by bv_decide
 
-proof first-alone-refused: (u: I64) -> (v: I64) -> (left: I64) -> (lo: le-i64 0xD800 u == True) -> (hi: le-i64 u 0xDBFF == True) -> (v-lo: le-i64 0 v == True) -> (v-hi: lt-i64 v 0xDC00 == True) -> unit-step u v left == bad 2
-first-alone-refused u v left lo hi v-lo v-hi = by bv_decide
+proof unit-low-d-back: (x: I64) -> (v: I64) -> (left: I64) -> unit-step (bit-or-i64 0xD000 (bit-and-i64 x 0x7FF)) v left == good 2 (bit-or-i64 0xD000 (bit-and-i64 x 0x7FF))
+unit-low-d-back x v left = by bv_decide
 
-proof first-before-other-refused: (u: I64) -> (v: I64) -> (left: I64) -> (lo: le-i64 0xD800 u == True) -> (hi: le-i64 u 0xDBFF == True) -> (v-lo: lt-i64 0xDFFF v == True) -> unit-step u v left == bad 2
-first-before-other-refused u v left lo hi v-lo = by bv_decide
+proof unit-high-back: (x: I64) -> (v: I64) -> (left: I64) -> unit-step (bit-or-i64 0xE000 (bit-and-i64 x 0x1FFF)) v left == good 2 (bit-or-i64 0xE000 (bit-and-i64 x 0x1FFF))
+unit-high-back x v left = by bv_decide
 
-proof cut-unit-refused: (u: I64) -> (v: I64) -> (left: I64) -> (none: lt-i64 u 0 == True) -> unit-step u v left == bad left
-cut-unit-refused u v left none = by bv_decide
+proof pair-back: (x: I64) -> (left: I64) -> unit-step (first-half (wrapping-add-i64 0x10000 (bit-and-i64 x 0xFFFFF))) (second-half (wrapping-add-i64 0x10000 (bit-and-i64 x 0xFFFFF))) left == good 4 (wrapping-add-i64 0x10000 (bit-and-i64 x 0xFFFFF))
+pair-back x left = by bv_decide
 
-proof cut-pair-refused: (u: I64) -> (v: I64) -> (left: I64) -> (lo: le-i64 0xD800 u == True) -> (hi: le-i64 u 0xDBFF == True) -> (none: lt-i64 v 0 == True) -> unit-step u v left == bad left
-cut-pair-refused u v left lo hi none = by bv_decide
+proof second-alone-refused: (x: I64) -> (v: I64) -> (left: I64) -> unit-step (bit-or-i64 0xDC00 (bit-and-i64 x 0x3FF)) v left == bad 2
+second-alone-refused x v left = by bv_decide
+
+proof first-alone-refused: (x: I64) -> (v: I64) -> (left: I64) -> (v-lo: le-i64 0 v == True) -> (v-hi: lt-i64 v 0xDC00 == True) -> unit-step (bit-or-i64 0xD800 (bit-and-i64 x 0x3FF)) v left == bad 2
+first-alone-refused x v left v-lo v-hi = by bv_decide
+
+proof first-before-other-refused: (x: I64) -> (v: I64) -> (left: I64) -> (v-lo: lt-i64 0xDFFF v == True) -> unit-step (bit-or-i64 0xD800 (bit-and-i64 x 0x3FF)) v left == bad 2
+first-before-other-refused x v left v-lo = by bv_decide
+
+proof cut-unit-refused: (v: I64) -> (left: I64) -> unit-step (-1) v (bit-and-i64 left 0xFF) == bad (bit-and-i64 left 0xFF)
+cut-unit-refused v left = by bv_decide
+
+proof cut-pair-refused: (x: I64) -> (left: I64) -> unit-step (bit-or-i64 0xD800 (bit-and-i64 x 0x3FF)) (-1) (bit-and-i64 left 0xFF) == bad (bit-and-i64 left 0xFF)
+cut-pair-refused x left = by bv_decide
 
 -- x-user-defined -------------------------------------------------------------------------------
 
@@ -242,10 +256,10 @@ empty i count =
 
 -- | Whether characters from c on, `written` and `changed` before them, bring the two counts to those
 -- wanted: how many e writes, and how many of those are read back as something else.
-#[decreases(0x110000 - c)]
+#[decreases(1114112 - c)]
 come-back: Encoding -> I64 -> I64 -> I64 -> I64 -> I64 -> Bool
 come-back e c written changed want-written want-changed =
-  if c < 0x110000 then
+  if c < 1114112 then
     let next = (if c == 0xD7FF then 0xE000 else wrapping-add-i64 c 1) in
     let text = one-character c in
     let k = (case encode-strict e text (-1) of

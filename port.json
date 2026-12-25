@@ -305,7 +305,7 @@
      "parser/no-fault"
     ],
     "tested": "texts of 3 MB decoded and encoded, whole and with the last byte malformed (conformance), and the check's loop over all 1,112,064 characters",
-    "note": "on the 8 MB stack the test machines give"
+    "note": "the stack size of those runs was not looked up"
    },
    "platform": {
     "assumed": "64-bit Linux",

@@ -9,7 +9,7 @@ import encoding/buffer (byte-at)
 import encoding/label-data (label-at, labels, name-at, names, owner)
 import unicode/lookup (byte, two)
 
-export Encoding, number, name, for-label, output-encoding, utf-8, utf-16be, utf-16le
+export Encoding, number, encoding-of, name, for-label, output-encoding, utf-8, utf-16be, utf-16le
 
 -- | An encoding, as its place in the standard's table: 0 UTF-8, 1 to 28 the single-byte ones,
 -- 29 GBK, 30 gb18030, 31 Big5, 32 EUC-JP, 33 ISO-2022-JP, 34 Shift_JIS, 35 EUC-KR, 36 replacement,
@@ -20,6 +20,10 @@ data Encoding
 number: Encoding -> I64
 number e = case e of
   Encoding n -> n
+
+-- | The encoding at a place from 0 to 39.
+encoding-of: I64 -> Encoding
+encoding-of n = Encoding n
 
 utf-8: Encoding
 utf-8 = Encoding 0

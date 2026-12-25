@@ -1,0 +1,23 @@
+-- | HTML character references, which stand for the characters an encoding lacks.
+
+import data/bytes (len-i64)
+import data/machine (wrapping-add-i64)
+import data/string as string
+import encoding/buffer (copy, put)
+
+export reference-size, put-reference
+
+-- | The bytes of an HTML character reference to c, `&#` its digits `;`, for c up to 0x10FFFF.
+reference-size: I64 -> I64
+reference-size c =
+  if c < 1000 then 6 else if c < 10000 then 7 else if c < 100000 then 8 else if c < 1000000 then 9 else 10
+
+-- | An HTML character reference to c, from o.
+put-reference: Bytes -> I64 -> I64 -> Unit
+put-reference out o c =
+  let digits = string/to-bytes (string/from-i64 c) in
+  let n = len-i64 digits in
+  let _ = put out o 38 in
+  let _ = put out (wrapping-add-i64 o 1) 35 in
+  let _ = copy out (wrapping-add-i64 o 2) digits 0 n in
+  put out (wrapping-add-i64 o (wrapping-add-i64 n 2)) 59

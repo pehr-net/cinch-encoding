@@ -4,16 +4,25 @@
 
 import data/bytes (len-i64)
 import data/machine (wrapping-add-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
-import data/string as string
 import encoding/buffer (copy, put, room)
-import encoding/decode (Reader, Single, User, Utf8, point, user-byte)
+import encoding/decode (East, Iso, Reader, Single, User, Utf8, point, user-byte)
+import encoding/east as east
+import encoding/iso-2022-jp as iso
+import encoding/reference (put-reference, reference-size)
 import encoding/single-byte-data as single
 import encoding/utf8 as utf8
 import unicode/lookup (byte)
 
-export encoded-size, encoded, byte-of
+export encoded-size, encoded, byte-of, code-of
 
--- | The byte that means character c, -1 when none does. UTF-8 is not asked here.
+-- | The bytes that mean character c, as one number with the first byte highest; -1 when none do. UTF-8 and
+-- ISO-2022-JP are not asked here.
+code-of: Reader -> I64 -> I64
+code-of r c = case r of
+  East e -> if c < 0x80 then c else east/code e c
+  _ -> byte-of r c
+
+-- | The byte that means character c in an encoding of single bytes, -1 when none does.
 byte-of: Reader -> I64 -> I64
 byte-of r c =
   if c < 0x80 then c
@@ -36,26 +45,12 @@ search k c lo hi =
     else -1
   else -1
 
--- | The bytes of an HTML character reference to c, `&#` its digits `;`, for c up to 0x10FFFF.
-reference-size: I64 -> I64
-reference-size c =
-  if c < 1000 then 6 else if c < 10000 then 7 else if c < 100000 then 8 else if c < 1000000 then 9 else 10
-
--- | An HTML character reference to c, from o.
-put-reference: Bytes -> I64 -> I64 -> Unit
-put-reference out o c =
-  let digits = string/to-bytes (string/from-i64 c) in
-  let n = len-i64 digits in
-  let _ = put out o 38 in
-  let _ = put out (wrapping-add-i64 o 1) 35 in
-  let _ = copy out (wrapping-add-i64 o 2) digits 0 n in
-  put out (wrapping-add-i64 o (wrapping-add-i64 n 2)) 59
-
 -- | The bytes the text takes once encoded. When `strict`, a character at i that the encoding lacks
 -- makes it -1 - i; when not, it counts as an HTML character reference.
 encoded-size: Reader -> Bool -> Bytes -> I64
 encoded-size r strict b = case r of
   Utf8 -> len-i64 b
+  Iso -> iso/encoded-size strict b (len-i64 b) 0 0 0
   _ -> size-loop r strict b (len-i64 b) 0 0
 
 #[decreases(n - i)]
@@ -63,11 +58,12 @@ size-loop: Reader -> Bool -> Bytes -> I64 -> I64 -> I64 -> I64
 size-loop r strict b n i size =
   if i < n then
     let c = utf8/scalar-at b i in
-    let have = 0 <= byte-of r c in
+    let v = code-of r c in
+    let have = 0 <= v in
     if strict && not have then wrapping-sub-i64 (-1) i
     else
       let next = wrapping-add-i64 i (utf8/scalar-width c) in
-      let more = wrapping-add-i64 size (if have then 1 else reference-size c) in
+      let more = wrapping-add-i64 size (if have then east/written v else reference-size c) in
       if i < next && next <= n then size-loop r strict b n next more else more
   else size
 
@@ -78,6 +74,7 @@ encoded r b size =
   let n = len-i64 b in
   let _ = (case r of
              Utf8 -> copy out 0 b 0 n
+             Iso -> iso/encode b n 0 0 out 0
              _ -> write-loop r b n 0 out 0) in
   out
 
@@ -86,9 +83,22 @@ write-loop: Reader -> Bytes -> I64 -> I64 -> Bytes -> I64 -> Unit
 write-loop r b n i out o =
   if i < n then
     let c = utf8/scalar-at b i in
-    let v = byte-of r c in
-    let _ = (if 0 <= v then put out o v else put-reference out o c) in
+    let v = code-of r c in
+    let _ = (if 0 <= v then put-code out o v else put-reference out o c) in
     let next = wrapping-add-i64 i (utf8/scalar-width c) in
-    let at = wrapping-add-i64 o (if 0 <= v then 1 else reference-size c) in
+    let at = wrapping-add-i64 o (if 0 <= v then east/written v else reference-size c) in
     if i < next && next <= n then write-loop r b n next out at else ()
   else ()
+
+-- | The 1, 2 or 4 bytes of a number of `code-of`, from o.
+put-code: Bytes -> I64 -> I64 -> Unit
+put-code out o v =
+  if v < 0x100 then put out o v
+  else if v < 0x10000 then
+    let _ = put out o (wrapping-shr-i64 v 8) in
+    put out (wrapping-add-i64 o 1) v
+  else
+    let _ = put out o (wrapping-shr-i64 v 24) in
+    let _ = put out (wrapping-add-i64 o 1) (wrapping-shr-i64 v 16) in
+    let _ = put out (wrapping-add-i64 o 2) (wrapping-shr-i64 v 8) in
+    put out (wrapping-add-i64 o 3) v

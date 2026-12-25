@@ -21,7 +21,7 @@ import effect/fs (read)
 import effect/process (args)
 import encoding/buffer (byte-at, copy, put, room)
 import encoding/codec (
-  Dropped, Kept, Malformed, NotInEncoding, NotSupported, NotText, PastLimit, Refusal, decode, decode-as, decode-strict,
+  Dropped, Kept, Malformed, NotInEncoding, NotText, PastLimit, Refusal, decode, decode-as, decode-strict,
   encode, encode-strict)
 import encoding/label (for-label, name)
 
@@ -53,7 +53,6 @@ told r = case r of
     PastLimit -> framed 3 (bytes/new 0)
     NotInEncoding i -> framed 4 (place i)
     NotText i -> framed 5 (place i)
-    NotSupported -> framed 6 (bytes/new 0)
 
 -- | What f answers with no limit, once it keeps to one.
 limited: (I64 -> Result Refusal Bytes) -> Bytes

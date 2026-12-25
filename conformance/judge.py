@@ -14,12 +14,14 @@ SRC holds the fetched upstreams. Three judges:
 - c. Python's own decoders. Its UTF-8 one follows the same rule for U+FFFD. Its single-byte tables
   come from other sources than the standard's (Unicode's mapping files), where a's and b's are the
   library's own source again; PYTHON_OTHERWISE lists each character on which they differ, and a byte
-  Python leaves without one is the C1 control of its number.
+  Python leaves without one is the C1 control of its number. For the East Asian encodings the
+  standard's index files are held to Python's tables, and PYTHON_EAST lists each difference.
 
 The questions: a's cases; every string of up to two bytes, and every string of three and four over
 the bytes where UTF-8's rules change, with malformed ones of each kind by name (cinch-unicode's list); every pair and many triples of the 16-bit units where UTF-16's do, cut
 at each length; every byte of every single-byte encoding; every BMP character and a sample above
-into every encoding that writes them; every encoding not read yet; every label, with white space, in capitals and one letter wrong; marks of
+into every encoding that writes them; for the multi-byte encodings
+what `multibyte_questions` says; every label, with white space, in capitals and one letter wrong; marks of
 each encoding before each other, under each of the three rules for marks; and random text, damaged, from a fixed seed.
 
 The library answers each question again with its answer's own size as the limit, and one byte less
@@ -38,10 +40,10 @@ from pathlib import Path
 # cinch-unicode's list, beside this file in the shipped tree and in its own checkout here.
 HERE = Path(__file__).resolve()
 sys.path[:0] = [str(HERE.parent), str(HERE.parents[2] / 'cinch-unicode/conformance')]
+import multibyte  # noqa: E402
 from utf8_strings import broken, short_strings  # noqa: E402
 
 DECODE, STRICT, ENCODE, ENCODE_STRICT, NAME, KEPT, KEPT_STRICT, DROPPED = range(8)
-UNREAD = {'GBK', 'gb18030', 'Big5', 'EUC-JP', 'ISO-2022-JP', 'Shift_JIS', 'EUC-KR'}
 MARKS = {'UTF-8': b'\xef\xbb\xbf', 'UTF-16BE': b'\xfe\xff', 'UTF-16LE': b'\xff\xfe'}
 
 
@@ -68,6 +70,7 @@ class Standard:
         for name in self.groups['Legacy single-byte encodings']:
             text = (at / f"index-{name.lower().replace('-i', '') if name == 'ISO-8859-8-I' else name.lower()}.txt").read_text(encoding='utf-8')
             self.single[name] = {int(m[1]): int(m[2], 16) for m in re.finditer(r'^\s*(\d+)\t0x([0-9A-F]+)', text, re.MULTILINE)}
+        self.multibyte = multibyte.Indexes(at)
         self.pointer = {name: {c: p for p, c in sorted(ix.items(), reverse=True)} for name, ix in self.single.items()}
 
     def get(self, label):
@@ -83,6 +86,8 @@ class Standard:
             handler = self.utf16(data, name == 'UTF-16BE')
         elif name == 'replacement':
             handler = iter([None] if data else [])
+        elif name in multibyte.NAMES:
+            handler = self.multibyte.decode(name, data)
         elif name == 'x-user-defined':
             handler = (b if b < 0x80 else 0xF780 + b - 0x80 for b in data)
         else:
@@ -163,6 +168,15 @@ class Standard:
     def encode(self, name, text, mode):
         """The steps of `name`'s encoder over a str; mode is 'html' or 'fatal'."""
         out = bytearray()
+        if name in multibyte.NAMES:
+            for item in self.multibyte.encode(name, [ord(ch) for ch in text]):
+                if isinstance(item, bytes):
+                    out += item
+                elif mode == 'fatal':
+                    raise Malformed
+                elif name != 'ISO-2022-JP':
+                    out += b'&#%d;' % item
+            return bytes(out)
         for ch in text:
             c = ord(ch)
             if c < 0x80:
@@ -192,8 +206,6 @@ class Standard:
                 if data.startswith(mark) and (op == DECODE or owner == name and op in (STRICT, DROPPED)):
                     name, data = owner, data[len(mark):]
                     break
-            if name in UNREAD:
-                return 6, b''
             try:
                 return 0, self.decode(name, data, 'fatal' if op in (STRICT, KEPT_STRICT) else 'replacement')
             except Malformed:
@@ -204,8 +216,6 @@ class Standard:
             return 5, b'%d' % e.start
         if name in ('replacement', 'UTF-16BE', 'UTF-16LE'):
             name = 'UTF-8'
-        if name in UNREAD:
-            return 6, b''
         try:
             return 0, self.encode(name, text, 'fatal' if op == ENCODE_STRICT else 'html')
         except Malformed:
@@ -257,7 +267,7 @@ def platform(at):
     text = read('textdecoder-eof.any.js')
     add('textdecoder-eof', ((DECODE, (m[1] or 'utf-8').encode(), octets(m[2]), js(m[3])) for m in re.finditer(
         r'new TextDecoder\((?:"([^"]+)")?\)\.decode\(new Uint8Array\(\[([^\]]*)\]\)\), "([^"]*)"\)', text)
-        if m[1] != 'Big5'))
+        ))
     text = read('textdecoder-byte-order-marks.any.js')
     want = js(re.search(r"var string = '([^']*)'", text)[1])
     found = [(m[1].encode(), octets(m[2]), octets(m[3])) for m in
@@ -315,7 +325,8 @@ def questions(src):
             for data in (whole, whole[:-1]):
                 yield DECODE, label, data
                 yield STRICT, label, data
-    writers = [*standard.single, 'x-user-defined', 'UTF-8', 'UTF-16LE', 'UTF-16BE', 'replacement']
+    yield from multibyte_questions(standard)
+    writers = [*standard.single, *multibyte.NAMES, 'x-user-defined', 'UTF-8', 'UTF-16LE', 'UTF-16BE', 'replacement']
     for name in [*standard.single, 'x-user-defined', 'replacement']:
         for b in range(256):
             yield DECODE, name.encode(), bytes([b])
@@ -327,12 +338,10 @@ def questions(src):
             yield ENCODE, name.encode(), ''.join(letters[k:k + 500]).encode()
         can = range(0xF780, 0xF800) if name == 'x-user-defined' else standard.pointer.get(name, range(0x80, 0x3000))
         ok = ''.join(c for c in letters if ord(c) < 128 or ord(c) in can)
+        if name in multibyte.NAMES:
+            ok = ''.join(c for c in letters[:0x100] + letters[0x100::7] if writable(standard, name, c))
         yield ENCODE_STRICT, name.encode(), ok.encode()
         yield ENCODE_STRICT, name.encode(), (ok + '\u4E00').encode()
-    for name in sorted(UNREAD):
-        for op in (DECODE, STRICT, ENCODE, ENCODE_STRICT, KEPT, DROPPED):
-            for data in (b'', b'A', 'é'.encode()):
-                yield op, name.encode(), data
     for text in (b'\xff', b'ab\xc3', b'\xed\xa0\x80', b'12345678\xe2\x82'):
         yield ENCODE, b'koi8-r', text
         yield ENCODE_STRICT, b'utf-8', text
@@ -354,6 +363,64 @@ def questions(src):
             for _ in range(rng.randrange(3)):
                 data[rng.randrange(len(data))] = rng.randrange(256)
             yield rng.randrange(2), label, bytes(data[:rng.randrange(len(data) + 1)] if rng.random() < 0.3 else data)
+
+
+def writable(standard, name, c):
+    try:
+        standard.encode(name, c, 'fatal')
+    except Malformed:
+        return False
+    return True
+
+
+def multibyte_questions(standard):
+    """For each multi-byte encoding: every string of one and two bytes; strings of three and four over the bytes where
+    its rules change; EUC-JP's and gb18030's longer characters; and for ISO-2022-JP every string of up to three
+    of its bytes that matter, every pair in its two-byte mode, and random runs of its parts."""
+    rng = random.Random(1978)
+    pairs = [bytes(t) for t in itertools.product(range(0x80, 0x100), range(256))]
+    edges = {
+        'gb18030': bytes([0x2F, 0x30, 0x39, 0x3A, 0x41, 0x7F, 0x80, 0x81, 0x84, 0x90, 0xE3, 0xFE, 0xFF]),
+        'Big5': bytes([0x41, 0x7F, 0x80, 0x81, 0xA0, 0xA4, 0xFE, 0xFF]),
+        'EUC-JP': bytes([0x41, 0x80, 0x8E, 0x8F, 0xA0, 0xA1, 0xB0, 0xDF, 0xE0, 0xFE, 0xFF]),
+        'Shift_JIS': bytes([0x3F, 0x40, 0x7F, 0x80, 0x81, 0xA0, 0xB1, 0xE0, 0xF0, 0xFC, 0xFD]),
+        'EUC-KR': bytes([0x40, 0x41, 0x7F, 0x81, 0xB0, 0xC8, 0xFE, 0xFF])}
+    longer = {name: [bytes(t) for k in (3, 4) for t in itertools.product(e, repeat=k)] for name, e in edges.items()}
+    longer['EUC-JP'] += [bytes((0x8F, a, b)) for a in range(0xA1, 0xFF) for b in range(0xA1, 0xFF)]
+    four = lambda p: bytes((p // 12600 + 0x81, p // 1260 % 10 + 0x30, p // 10 % 126 + 0x81, p % 10 + 0x30))
+    near = {p + d for r in standard.multibyte.ranges for p in r[:1] for d in (-1, 0, 1)} | {7456, 7457, 7458, 39419, 39420, 188999, 1237575, 1237576}
+    longer['gb18030'] += [four(p) for p in sorted(near | set(range(0, 1587600, 997))) if 0 <= p < 1587600]
+    longer['GBK'] = longer['gb18030'][::9]
+    for name in edges | {'GBK': b''}:
+        for op in (DECODE, STRICT):
+            for few in (pairs, longer[name]):
+                # A line feed is no part of a character, so each string starts afresh after one.
+                for k in range(0, len(few), 64):
+                    yield op, name.encode(), b'\n'.join(few[k:k + 64])
+                for s in few[::29]:
+                    yield op, name.encode(), s
+    for op in (DECODE, STRICT):
+        for k in range(1, 4):
+            for t in itertools.product(b'\x1b$(@BIJ!~A\\\x0e\x80', repeat=k):
+                yield op, b'iso-2022-jp', bytes(t)
+        for a in range(0x20, 0x81):
+            yield op, b'iso-2022-jp', b'\x1b$B' + b''.join(bytes((a, b)) for b in range(0x21, 0x7F))
+            yield op, b'iso-2022-jp', b'\x1b$@' + b'\x1b$B'.join(bytes((a, b)) for b in range(256))
+        parts = [b'\x1b(B', b'\x1b(J', b'\x1b(I', b'\x1b$@', b'\x1b$B', b'$"', b'0!', b'A', b'\\', b'~', b'1', b'\x1b', b'\x1b(', b'\x80', b'\x0f', b'!']
+        for _ in range(4000):
+            yield op, b'iso-2022-jp', b''.join(rng.choice(parts) for _ in range(rng.randrange(1, 9)))
+    pool = 'AZ09\\~\n\x0e\x0f\x1b' + '\xa5\u203e\u2212\uff0d\uff61\uff9f\uff71\u3042\u4e9c\u6f22\xe9\u20ac\ud55c\ue000\ue5e5\ue7c7\U0001f600'
+    for name in multibyte.NAMES:
+        for op in (ENCODE, ENCODE_STRICT):
+            for _ in range(1500):
+                yield op, name.encode(), ''.join(rng.choice(pool) for _ in range(rng.randrange(1, 9))).encode()
+        letters = [chr(c) for c in rng.sample([*range(0x80, 0xD800), *range(0xE000, 0x10000)], 9000) if writable(standard, name, chr(c))]
+        for _ in range(1500):
+            text = ''.join(rng.choice(letters) if rng.random() < 0.6 else chr(rng.randrange(32, 127)) for _ in range(rng.randrange(1, 40)))
+            data = bytearray(standard.encode(name, text, 'fatal'))
+            for _ in range(rng.randrange(3)):
+                data[rng.randrange(len(data))] = rng.randrange(256)
+            yield rng.randrange(2), name.encode(), bytes(data)
 
 
 def records(data, head):
@@ -378,6 +445,46 @@ def python_single(name, byte):
         return PYTHON_OTHERWISE[name, byte]
     text = bytes([byte]).decode(PYTHON_NAMES.get(name, name), 'replace')
     return chr(byte) if text == '\uFFFD' and 0x80 <= byte < 0xA0 else text
+
+
+# Python's codec whose table is nearest each encoding's, and where the standard has another character: the bytes,
+# the standard's and Python's. gb18030's are of the 2005 edition in Python and the 2022 one in the
+# standard, which besides reads A3A0 as the ideographic space.
+PYTHON_EAST = {
+    'gb18030': ('gb18030', 'a3a0:3000/E5E5 a6d9:FE10/E78D a6da:FE12/E78E a6db:FE11/E78F a6dc:FE13/E790 a6dd:FE14/E791 '
+                'a6de:FE15/E792 a6df:FE16/E793 a6ec:FE17/E794 a6ed:FE18/E795 a6f3:FE19/E796 a8bc:1E3F/E7C7 fe59:9FB4/E81E '
+                'fe61:9FB5/E826 fe66:9FB6/E82B fe67:9FB7/E82C fe6d:9FB8/E832 fe7e:9FB9/E843 fe90:9FBA/E854 fea0:9FBB/E864'),
+    'Big5': ('big5hkscs', 'a145:2027/2022 a14e:FE51/FF64 a1c2:00AF/203E a1e3:FF5E/223C a1f2:2295/2641 a1f3:2299/2609 '
+             'a241:2215/FF0F a242:FE68/FF3C a244:FFE5/00A5 a246:FFE0/00A2 a247:FFE1/00A3'),
+    'EUC-JP': ('euc_jp', 'a1c1:FF5E/301C a1c2:2225/2016 a1dd:FF0D/2212 a1f1:FFE0/00A2 a1f2:FFE1/00A3 a2cc:FFE2/00AC '
+               '8fa2b7:FF5E/007E'),
+    'Shift_JIS': ('cp932', ''), 'EUC-KR': ('cp949', '')}
+
+
+def python_east(standard):
+    """The standard's index files against Python's tables, for each character Python has: how many agree and what
+    does not. The library's answers for the same bytes are held to the standard's above."""
+    agree, wrong = 0, []
+    for name, (codec, otherwise) in PYTHON_EAST.items():
+        strings = [bytes(t) for t in itertools.product(range(0x81, 0xFF), range(0x40, 0xFF))]
+        if name == 'EUC-JP':
+            strings += [bytes((0x8F, a, b)) for a in range(0xA1, 0xFF) for b in range(0xA1, 0xFF)]
+        if name == 'gb18030':
+            strings += [bytes((p // 12600 + 0x81, p // 1260 % 10 + 0x30, p // 10 % 126 + 0x81, p % 10 + 0x30)) for p in range(0, 1587600, 7)]
+        found = []
+        for b in strings:
+            try:
+                theirs = b.decode(codec)
+            except UnicodeDecodeError:
+                continue
+            ours = standard.decode(name, b, 'replacement').decode()
+            if ours == theirs:
+                agree += 1
+            elif not (name == 'Shift_JIS' and any('\uF8F0' <= c <= '\uF8F3' for c in theirs)):
+                # cp932 gives A0, FD, FE and FF, alone or after a katakana, private characters of its own.
+                found.append(b.hex() + ':' + '+'.join(f'{ord(c):04X}' for c in ours) + '/' + '+'.join(f'{ord(c):04X}' for c in theirs))
+        wrong += [f"Python's {name}: {d}" for d in sorted({*found} ^ {*otherwise.split()})]
+    return agree, wrong
 
 
 def judge(src, asked, ours, crate):
@@ -421,6 +528,9 @@ def judge(src, asked, ours, crate):
             check("Python's single-byte tables", k, got == (0, python_single(standard.get(label), data[0]).encode()), 'its answer')
         if crate:
             check('encoding_rs', k, crate[k][0] == got[0] and (got[0] != 0 or crate[k][1] == got[1]), (crate[k][0], crate[k][1][:60]))
+    agree, otherwise = python_east(standard)
+    print(f"the standard's East Asian tables and Python's: {agree} characters alike")
+    wrong += otherwise
     for what in [w for w in count if isinstance(w, str)]:
         print(f'{what}: {count[what] - count[what, "wrong"]} of {count[what]}')
     print('\n'.join(wrong[:40]))

@@ -9,6 +9,7 @@
   "main.cinch",
   "testee.cinch",
   "conformance/judge.py",
+  "conformance/multibyte.py",
   "conformance/routes",
   "cinch-encoding.cinch",
   "proofs/check",
@@ -95,6 +96,10 @@
     "encoding/buffer.cinch",
     "encoding/utf8.cinch",
     "encoding/label.cinch",
+    "encoding/step.cinch",
+    "encoding/east.cinch",
+    "encoding/iso-2022-jp.cinch",
+    "encoding/reference.cinch",
     "encoding/decode.cinch",
     "encoding/encode.cinch",
     "encoding/codec.cinch"
@@ -108,6 +113,10 @@
     "encoding/buffer.cinch",
     "encoding/utf8.cinch",
     "encoding/label.cinch",
+    "encoding/step.cinch",
+    "encoding/east.cinch",
+    "encoding/iso-2022-jp.cinch",
+    "encoding/reference.cinch",
     "encoding/decode.cinch",
     "encoding/encode.cinch",
     "encoding/codec.cinch"
@@ -121,6 +130,10 @@
     "encoding/buffer.cinch",
     "encoding/utf8.cinch",
     "encoding/label.cinch",
+    "encoding/step.cinch",
+    "encoding/east.cinch",
+    "encoding/iso-2022-jp.cinch",
+    "encoding/reference.cinch",
     "encoding/decode.cinch",
     "encoding/encode.cinch",
     "encoding/codec.cinch"
@@ -141,6 +154,10 @@
     "encoding/buffer.cinch",
     "encoding/utf8.cinch",
     "encoding/label.cinch",
+    "encoding/step.cinch",
+    "encoding/east.cinch",
+    "encoding/iso-2022-jp.cinch",
+    "encoding/reference.cinch",
     "encoding/decode.cinch",
     "encoding/encode.cinch",
     "encoding/codec.cinch"
@@ -154,6 +171,10 @@
     "encoding/buffer.cinch",
     "encoding/utf8.cinch",
     "encoding/label.cinch",
+    "encoding/step.cinch",
+    "encoding/east.cinch",
+    "encoding/iso-2022-jp.cinch",
+    "encoding/reference.cinch",
     "encoding/decode.cinch",
     "encoding/encode.cinch",
     "encoding/codec.cinch"
@@ -167,6 +188,10 @@
     "encoding/buffer.cinch",
     "encoding/utf8.cinch",
     "encoding/label.cinch",
+    "encoding/step.cinch",
+    "encoding/east.cinch",
+    "encoding/iso-2022-jp.cinch",
+    "encoding/reference.cinch",
     "encoding/decode.cinch",
     "encoding/encode.cinch",
     "encoding/codec.cinch"
@@ -184,6 +209,7 @@
    "proved": [
     "encoding/buffer.cinch",
     "encoding/utf8.cinch",
+    "encoding/step.cinch",
     "encoding/decode.cinch",
     "encoding/encode.cinch",
     "proofs/check/characters.cinch"
@@ -193,13 +219,19 @@
   "parser/round-trip": {
    "claim": "a character written is the character read: for every character of UTF-8, over the numbers put-scalar stores and scalar-at joins; for every character of UTF-16, against the two halves Unicode gives it, restated in the check because the library writes no UTF-16; and for every byte of x-user-defined, both ways. No lemma is assumed",
    "status": "partial",
-   "tested": "that the loops take these steps in order over a whole text, that put-scalar and scalar-at pick the function for the length the character has, and that a byte stored is the byte loaded (conformance). The single-byte tables are strings, which no lemma can read: the check, when run, goes through all 27 of them, 128 entries each: a character's byte must be the byte that character is written as, and as many bytes must have no character as in the standard's files. That each of those is refused is tested (conformance)",
+   "tested": "that the loops take these steps in order over a whole text, that put-scalar and scalar-at pick the function for the length the character has, and that a byte stored is the byte loaded (conformance). The single-byte tables are strings, which no lemma can read: the check, when run, goes through all 27 of them, 128 entries each: a character's byte must be the byte that character is written as, and as many bytes must have no character as in the standard's files. That each of those is refused is tested (conformance). For each of the seven East Asian encodings the check, when run, also writes every character of Unicode alone and reads it back, by the calls a user makes: all come back but the ones the standard writes as another character's bytes, 18 in GBK and gb18030, 3 in EUC-JP and Shift_JIS and 64 in ISO-2022-JP, and the count of characters written is the standard's",
    "check": "proofs/check/characters.cinch",
    "proved": [
     "encoding/buffer.cinch",
     "encoding/utf8.cinch",
+    "encoding/label.cinch",
+    "encoding/step.cinch",
+    "encoding/east.cinch",
+    "encoding/iso-2022-jp.cinch",
+    "encoding/reference.cinch",
     "encoding/decode.cinch",
     "encoding/encode.cinch",
+    "encoding/codec.cinch",
     "proofs/check/characters.cinch"
    ],
    "false": "proofs/false/parser-round-trip"

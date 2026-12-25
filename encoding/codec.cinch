@@ -1,6 +1,5 @@
 -- | Text in the encodings of the Encoding Standard, read and written whole. Text on Cinch's side is
--- UTF-8 bytes. The seven multi-byte East Asian encodings are found by label and refused,
--- `NotSupported`, until they are written.
+-- UTF-8 bytes.
 --
 -- - `decode` is the standard's: a byte order mark says the encoding whatever the caller says, and
 --   malformed bytes become U+FFFD.
@@ -19,7 +18,7 @@ import data/core (Err, Ok)
 import data/machine (wrapping-sub-i64)
 import data/result (Result)
 import encoding/buffer (byte-at)
-import encoding/decode (Unwritten, decoded, decoded-size, reader)
+import encoding/decode (decoded, decoded-size, reader)
 import encoding/encode (encoded, encoded-size)
 import encoding/label (Encoding, number, output-encoding, utf-16be, utf-16le, utf-8)
 import encoding/utf8 (valid-from)
@@ -32,7 +31,6 @@ data Refusal
   | PastLimit: Refusal            -- the answer is longer than the caller allows
   | NotInEncoding: I64 -> Refusal -- the character there cannot be written
   | NotText: I64 -> Refusal       -- the text to encode is not UTF-8 there
-  | NotSupported: Refusal         -- this library does not read or write the encoding yet
 
 -- | What a byte order mark at the start does: `Decides` the encoding, `Dropped` when it is the given
 -- encoding's own, or `Kept` as the text U+FEFF.
@@ -70,13 +68,12 @@ decode-as mark strict given b limit =
     Kept -> from-position strict given b 0 limit
 
 from-position: Bool -> Encoding -> Bytes -> I64 -> I64 -> Result Refusal Bytes
-from-position strict e b from limit = case reader e of
-  Unwritten -> Err NotSupported
-  r ->
-    let size = decoded-size r strict b from in
-    if size < 0 then Err (Malformed (wrapping-sub-i64 (-1) size))
-    else if 0 <= limit && limit < size then Err PastLimit
-    else Ok (decoded r b from size)
+from-position strict e b from limit =
+  let r = reader e in
+  let size = decoded-size r strict b from in
+  if size < 0 then Err (Malformed (wrapping-sub-i64 (-1) size))
+  else if 0 <= limit && limit < size then Err PastLimit
+  else Ok (decoded r b from size)
 
 encode: Encoding -> Bytes -> I64 -> Result Refusal Bytes
 encode = encode-as False
@@ -90,10 +87,9 @@ encode-as strict e text limit =
   let n = len-i64 text in
   let i = valid-from text n 0 in
   if i < n then Err (NotText i)
-  else case reader (output-encoding e) of
-    Unwritten -> Err NotSupported
-    r ->
-      let size = encoded-size r strict text in
-      if size < 0 then Err (NotInEncoding (wrapping-sub-i64 (-1) size))
-      else if 0 <= limit && limit < size then Err PastLimit
-      else Ok (encoded r text size)
+  else
+    let r = reader (output-encoding e) in
+    let size = encoded-size r strict text in
+    if size < 0 then Err (NotInEncoding (wrapping-sub-i64 (-1) size))
+    else if 0 <= limit && limit < size then Err PastLimit
+    else Ok (encoded r text size)

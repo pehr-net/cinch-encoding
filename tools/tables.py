@@ -25,8 +25,23 @@ encoding/single-byte-data.cinch, for encodings 1 to 28:
     index   1 byte for each: its index's number (ISO-8859-8 and ISO-8859-8-I share one)
     points  for each index 128 entries of 3 bytes: the code point of byte 0x80 + entry, 0 for none
     order   for each index 128 bytes: its entries in ascending order of code point
+
+encoding/gb18030-data, big5-data, euc-kr-data, jis0208-data and jis0212-data .cinch, one for each
+large index (jis0212, which nothing is written in, has `points` alone):
+
+    points  3 bytes for each pointer up to the last: its code point, 0 for none
+    codes   4 bytes for each character that can be written, in ascending order: the low 6 bits of its
+            code point, and 3 bytes for the two bytes that write it, the first one high
+    starts  3 bytes for each 64 code points up to the last character's, and one more: where theirs
+            start in `codes`, counted in characters
+
+    jis0208 holds EUC-JP's bytes, which are ISO-2022-JP's with the high bits set, and for Shift_JIS
+    `shift-codes` and `shift-starts`; `katakana` is index ISO-2022-JP katakana, 3 bytes an entry.
+    gb18030 has the encoder's own table among its codes, and the ranges of four bytes in `range-pointers`
+    and `range-points`, 3 bytes an entry.
 """
 import argparse
+import bisect
 import json
 import re
 import sys
@@ -116,8 +131,88 @@ def single_byte(standard):
     return {'index': which, 'points': points, 'order': order}
 
 
+def writing(codes):
+    """`codes` and `starts` of a map from code point to its two bytes as a number."""
+    ordered = sorted(codes)
+    out = b''.join(number(c & 63, 1) + number(codes[c], 3) for c in ordered)
+    blocks = range((ordered[-1] >> 6) + 2)
+    return out, b''.join(number(bisect.bisect_left(ordered, k << 6), 3) for k in blocks)
+
+
+def reading(table):
+    return b''.join(number(table.get(p, 0), 3) for p in range(max(table) + 1))
+
+
+def first(table, keep=lambda pointer: True):
+    """The first pointer of each code point, among those kept."""
+    out = {}
+    for pointer in sorted(table):
+        if keep(pointer):
+            out.setdefault(table[pointer], pointer)
+    return out
+
+
+def paired(pointers, width, lead, trail):
+    """Each pointer as its two bytes: a row of `width`, `lead` the first row's byte, `trail` a column's."""
+    return {c: (p // width + lead(p // width)) << 8 | p % width + trail(p % width) for c, p in pointers.items()}
+
+
+# The gb18030 encoder's own table (the standard, "gb18030 encoder"): code point to its two bytes.
+GB18030_ENCODER = {
+    0xE78D: 0xA6D9, 0xE78E: 0xA6DA, 0xE78F: 0xA6DB, 0xE790: 0xA6DC, 0xE791: 0xA6DD, 0xE792: 0xA6DE, 0xE793: 0xA6DF,
+    0xE794: 0xA6EC, 0xE795: 0xA6ED, 0xE796: 0xA6F3, 0xE81E: 0xFE59, 0xE826: 0xFE61, 0xE82B: 0xFE66, 0xE82C: 0xFE67,
+    0xE832: 0xFE6D, 0xE843: 0xFE7E, 0xE854: 0xFE90, 0xE864: 0xFEA0}
+# The characters whose last pointer in index Big5 is the one written.
+BIG5_LAST = (0x2550, 0x255E, 0x2561, 0x256A, 0x5341, 0x5345)
+
+
+def gb18030(standard):
+    table, ranges = index(standard / 'index-gb18030.txt'), index(standard / 'index-gb18030-ranges.txt')
+    codes = paired(first(table), 190, lambda r: 0x81, lambda t: 0x40 if t < 0x3F else 0x41)
+    if codes.keys() & GB18030_ENCODER.keys() or 0xE5E5 in codes or max(table) >= 126 * 190 or max(ranges) != 189000:
+        sys.exit('index gb18030 is not of the form its reader is written for')
+    codes, starts = writing(codes | GB18030_ENCODER)
+    return {'points': reading(table), 'codes': codes, 'starts': starts,
+            'range-pointers': b''.join(number(p, 3) for p in sorted(ranges)),
+            'range-points': b''.join(number(ranges[p], 3) for p in sorted(ranges))}
+
+
+def big5(standard):
+    table = index(standard / 'index-big5.txt')
+    if {1133, 1135, 1164, 1166} & table.keys() or max(table) >= 126 * 157:
+        sys.exit('index Big5 is not of the form its reader is written for')
+    kept = lambda p: p >= (0xA1 - 0x81) * 157
+    pointers = first(table, kept)
+    pointers |= {c: max(p for p in table if table[p] == c and kept(p)) for c in BIG5_LAST}
+    codes, starts = writing(paired(pointers, 157, lambda r: 0x81, lambda t: 0x40 if t < 0x3F else 0x62))
+    return {'points': reading(table), 'codes': codes, 'starts': starts}
+
+
+def euc_kr(standard):
+    table = index(standard / 'index-euc-kr.txt')
+    codes, starts = writing(paired(first(table), 190, lambda r: 0x81, lambda t: 0x41))
+    return {'points': reading(table), 'codes': codes, 'starts': starts}
+
+
+def jis0208(standard):
+    table, katakana = index(standard / 'index-jis0208.txt'), index(standard / 'index-iso-2022-jp-katakana.txt')
+    pointers = first(table)
+    if max(pointers.values()) >= 94 * 94 or any(8836 <= p <= 10715 for p in table) or sorted(katakana) != list(range(63)):
+        sys.exit('index jis0208 is not of the form its reader is written for')
+    codes, starts = writing(paired(pointers, 94, lambda r: 0xA1, lambda t: 0xA1))
+    shift_codes, shift_starts = writing(paired(first(table, lambda p: not 8272 <= p <= 8835), 188,
+                                               lambda r: 0x81 if r < 0x1F else 0xC1, lambda t: 0x40 if t < 0x3F else 0x41))
+    return {'points': reading(table), 'codes': codes, 'starts': starts, 'shift-codes': shift_codes,
+            'shift-starts': shift_starts, 'katakana': reading(katakana)}
+
+
 def modules(standard, commit):
     return {
+        'gb18030-data': module(commit, 'index-gb18030.txt and index-gb18030-ranges.txt', gb18030(standard)),
+        'big5-data': module(commit, 'index-big5.txt', big5(standard)),
+        'euc-kr-data': module(commit, 'index-euc-kr.txt', euc_kr(standard)),
+        'jis0208-data': module(commit, 'index-jis0208.txt and index-iso-2022-jp-katakana.txt', jis0208(standard)),
+        'jis0212-data': module(commit, 'index-jis0212.txt', {'points': reading(index(standard / 'index-jis0212.txt'))}),
         'label-data': module(commit, 'encodings.json', labels(standard)),
         'single-byte-data': module(commit, 'index-NAME.txt of the single-byte encodings', single_byte(standard)),
     }

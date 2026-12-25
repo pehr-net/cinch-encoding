@@ -1,0 +1,16 @@
+-- | False round trip: `with-accent` one bit too low, where the mark of malformed bytes is.
+
+import data/core
+import data/machine
+
+malformed: I64 -> I64
+malformed s = bit-and-i64 s 0x200000
+
+with-accent: I64 -> I64 -> I64
+with-accent s k = bit-or-i64 s (wrapping-shl-i64 k 21)
+
+proof accent-well-formed: (s: I64) -> (k: I64) -> (k-lo: le-i64 0 k == True) -> (k-hi: le-i64 k 3 == True) -> malformed (with-accent s k) == malformed s
+accent-well-formed s k k-lo k-hi = by bv_decide
+
+main: [IO] Int
+main = 0

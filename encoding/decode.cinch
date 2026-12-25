@@ -4,28 +4,32 @@
 
 import data/bytes (len-i64)
 import data/machine (
-  bit-and-i64, bit-or-i64, lt-i64, wrapping-add-i64, wrapping-mul-i64, wrapping-shl-i64, wrapping-shr-i64,
-  wrapping-sub-i64)
+  bit-and-i64, bit-or-i64, lt-i64, wrapping-add-i64, wrapping-mul-i64, wrapping-shl-i64, wrapping-sub-i64)
 import encoding/buffer (byte-at, copy, room)
+import encoding/east as east
+import encoding/iso-2022-jp as iso
 import encoding/label (Encoding, number)
 import encoding/single-byte-data as single
+import encoding/step (accent, bad, character, good, malformed, taken)
 import encoding/utf8 as utf8
 import unicode/lookup (byte, three)
 
 export Reader (..), reader, point, decoded-size, decoded
-export good, bad, taken, character, malformed, user-character, user-byte, unit-of, unit-step
+export user-character, user-byte, unit-of, unit-step
 
 -- | How an encoding's characters are read. `Single` has the number of its index in
--- encoding/single-byte-data, and `Pair` whether the high byte comes first.
+-- encoding/single-byte-data, `Pair` whether the high byte comes first, and `East` which of the encodings
+-- of encoding/east; `Iso` is ISO-2022-JP.
 data Reader
   | Utf8: Reader
   | Single: I64 -> Reader
   | User: Reader
   | Pair: Bool -> Reader
   | Refusing: Reader
-  | Unwritten: Reader
+  | East: east/East -> Reader
+  | Iso: Reader
 
--- | The reader of an encoding; `Unwritten` for the seven this library does not read yet.
+-- | The reader of an encoding.
 reader: Encoding -> Reader
 reader e =
   let n = number e in
@@ -35,32 +39,16 @@ reader e =
   else if n == 37 then Pair True
   else if n == 38 then Pair False
   else if n == 39 then User
-  else Unwritten
+  else if n == 29 then East east/Gbk
+  else if n == 30 then East east/Gb18030
+  else if n == 31 then East east/Big5
+  else if n == 32 then East east/EucJp
+  else if n == 33 then Iso
+  else if n == 34 then East east/ShiftJis
+  else East east/EucKr
 
--- A step is one number: the character in the low 21 bits, bit 21 set when the bytes are malformed
--- (the character is U+FFFD then), and the bytes it takes from bit 24. These functions and
--- `unit-step` are what proofs/check/characters.cinch proves, in the form its tactic reads.
-
-#[inline(always)]
-good: I64 -> I64 -> I64
-good width c = bit-or-i64 (wrapping-shl-i64 width 24) c
-
-#[inline(always)]
-bad: I64 -> I64
-bad width = bit-or-i64 (wrapping-shl-i64 width 24) 0x20FFFD
-
-#[inline(always)]
-taken: I64 -> I64
-taken s = wrapping-shr-i64 s 24
-
-#[inline(always)]
-character: I64 -> I64
-character s = bit-and-i64 s 0x1FFFFF
-
--- | 0 when the bytes were well formed.
-#[inline(always)]
-malformed: I64 -> I64
-malformed s = bit-and-i64 s 0x200000
+-- These functions and `unit-step` are what proofs/check/characters.cinch proves, in the form its tactic
+-- reads.
 
 -- | x-user-defined: the character of byte a, and the byte of character c, -1 when it has none.
 #[inline(always)]
@@ -113,6 +101,7 @@ step r b n i =
         if c == 0 then bad 1 else good 1 c
     User -> good 1 (user-character a)
     Pair high-first -> pair high-first b n i
+    East e -> east/step e b n i
     _ -> bad (wrapping-sub-i64 n i)
 
 -- | The 16-bit unit at i, -1 when it does not end by n.
@@ -143,7 +132,13 @@ decoded-size r strict b from =
       if i < n then wrapping-sub-i64 (-1) i
       else if strict then wrapping-sub-i64 n from
       else utf8/repaired-size b n from 0
+    Iso -> iso/decoded-size strict b n from iso/start 0
     _ -> size-loop r strict b n from 0
+
+-- | The bytes of UTF-8 a step's character takes, with its accent.
+#[inline(always)]
+step-width: I64 -> I64
+step-width s = wrapping-add-i64 (utf8/scalar-width (character s)) (if accent s == 0 then 0 else 2)
 
 #[decreases(n - i)]
 size-loop: Reader -> Bool -> Bytes -> I64 -> I64 -> I64 -> I64
@@ -153,7 +148,7 @@ size-loop r strict b n i size =
     if strict && malformed s /= 0 then wrapping-sub-i64 (-1) i
     else
       let next = wrapping-add-i64 i (taken s) in
-      let more = wrapping-add-i64 size (utf8/scalar-width (character s)) in
+      let more = wrapping-add-i64 size (step-width s) in
       if i < next && next <= n then size-loop r strict b n next more else more
   else size
 
@@ -164,6 +159,7 @@ decoded r b from size =
   let out = room size in
   let _ = (case r of
              Utf8 -> if size == wrapping-sub-i64 n from then copy-or-repair b n from out else utf8/repair b n from out 0
+             Iso -> iso/decode b n from iso/start out 0
              _ -> write-loop r b n from out 0) in
   out
 
@@ -179,6 +175,9 @@ write-loop r b n i out o =
     let s = step r b n i in
     let c = character s in
     let _ = utf8/put-scalar out o c in
+    let k = accent s in
+    let _ = (if k == 0 then ()
+             else utf8/put-scalar out (wrapping-add-i64 o (utf8/scalar-width c)) (if k == 1 then 0x304 else 0x30C)) in
     let next = wrapping-add-i64 i (taken s) in
-    if i < next && next <= n then write-loop r b n next out (wrapping-add-i64 o (utf8/scalar-width c)) else ()
+    if i < next && next <= n then write-loop r b n next out (wrapping-add-i64 o (step-width s)) else ()
   else ()

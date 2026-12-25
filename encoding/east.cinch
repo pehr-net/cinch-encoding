@@ -1,0 +1,240 @@
+-- | The East Asian encodings whose bytes mean the same wherever they stand: GBK, gb18030, Big5, EUC-JP,
+-- Shift_JIS and EUC-KR. Each is the Encoding Standard's: a decoder's step at a position, and the bytes of
+-- a character as one number. A lead byte whose character cannot be is an error of its own, and what
+-- follows it is read again when it is ASCII.
+
+import data/machine (
+  bit-and-i64, bit-or-i64, wrapping-add-i64, wrapping-mul-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
+import data/string (String)
+import encoding/big5-data as big5
+import encoding/buffer (byte-at)
+import encoding/euc-kr-data as euc-kr
+import encoding/gb18030-data as gb
+import encoding/jis0208-data as jis
+import encoding/jis0212-data as jis0212
+import encoding/step (bad, good, with-accent)
+import unicode/lookup (byte, three)
+
+export East (..), step, code, written, jis-code, jis-point
+
+data East
+  | Gbk: East
+  | Gb18030: East
+  | Big5: East
+  | EucJp: East
+  | ShiftJis: East
+  | EucKr: East
+
+-- | Whether v is from lo to hi.
+#[inline(always)]
+within: I64 -> I64 -> I64 -> Bool
+within lo v hi = lo <= v && v <= hi
+
+-- Decoding -------------------------------------------------------------------------------------
+
+-- | The step at i, before the end n of b.
+step: East -> Bytes -> I64 -> I64 -> I64
+step e b n i =
+  let a = byte-at b i in
+  if a < 0x80 then good 1 a
+  else
+    let c = byte-at b (wrapping-add-i64 i 1) in
+    case e of
+      Big5 -> big5-step a c
+      EucJp -> euc-jp-step a c (byte-at b (wrapping-add-i64 i 2))
+      ShiftJis -> shift-jis-step a c
+      EucKr -> if within 0x81 a 0xFE then (if within 0x41 c 0xFE then pair a c (entry euc-kr/points 190 (wrapping-sub-i64 a 0x81) (wrapping-sub-i64 c 0x41)) else miss c) else bad 1
+      _ -> gb-step b n i a c
+
+-- | An error at a lead byte with c after it, -1 for the end: c is part of it unless c is ASCII.
+#[inline(always)]
+miss: I64 -> I64
+miss c = if c < 0x80 then bad 1 else bad 2
+
+-- | The step of two bytes a and c whose character is p, 0 for none.
+#[inline(always)]
+pair: I64 -> I64 -> I64 -> I64
+pair a c p = if p == 0 then miss c else good 2 p
+
+-- | The code point in a table of rows of `width`, 0 for none.
+#[inline(always)]
+entry: String -> I64 -> I64 -> I64 -> I64
+entry points width row column = three points (wrapping-mul-i64 (wrapping-add-i64 (wrapping-mul-i64 row width) column) 3)
+
+-- | The column of a second byte c in the encodings that leave out 7F.
+#[inline(always)]
+column: I64 -> I64
+column c = wrapping-sub-i64 c (if c < 0x7F then 0x40 else 0x41)
+
+big5-step: I64 -> I64 -> I64
+big5-step a c =
+  if not (within 0x81 a 0xFE) then bad 1
+  else if a == 0x88 && c == 0x62 then with-accent (good 2 0xCA) 1
+  else if a == 0x88 && c == 0x64 then with-accent (good 2 0xCA) 2
+  else if a == 0x88 && c == 0xA3 then with-accent (good 2 0xEA) 1
+  else if a == 0x88 && c == 0xA5 then with-accent (good 2 0xEA) 2
+  else if within 0x40 c 0x7E then pair a c (entry big5/points 157 (wrapping-sub-i64 a 0x81) (wrapping-sub-i64 c 0x40))
+  else if within 0xA1 c 0xFE then pair a c (entry big5/points 157 (wrapping-sub-i64 a 0x81) (wrapping-sub-i64 c 0x62))
+  else miss c
+
+-- | The character of two bytes of EUC-JP in index jis0208, 0 for none; both are from A1 to FE.
+#[inline(always)]
+jis-point: I64 -> I64 -> I64
+jis-point a c = entry jis/points 94 (wrapping-sub-i64 a 0xA1) (wrapping-sub-i64 c 0xA1)
+
+-- | d is the byte after c, looked at only after 8F, which puts a and c in index jis0212.
+euc-jp-step: I64 -> I64 -> I64 -> I64
+euc-jp-step a c d =
+  if a == 0x8E then (if within 0xA1 c 0xDF then good 2 (wrapping-add-i64 c 0xFEC0) else miss c)
+  else if a == 0x8F then
+    if not (within 0xA1 c 0xFE) then miss c
+    else
+      let p = (if within 0xA1 d 0xFE then entry jis0212/points 94 (wrapping-sub-i64 c 0xA1) (wrapping-sub-i64 d 0xA1) else 0) in
+      if p == 0 then (if d < 0x80 then bad 2 else bad 3) else good 3 p
+  else if within 0xA1 a 0xFE then (if within 0xA1 c 0xFE then pair a c (jis-point a c) else miss c)
+  else bad 1
+
+-- | Rows 47 to 56 of 188 are the private-use characters from U+E000.
+shift-jis-step: I64 -> I64 -> I64
+shift-jis-step a c =
+  if a == 0x80 then good 1 0x80
+  else if within 0xA1 a 0xDF then good 1 (wrapping-add-i64 a 0xFEC0)
+  else if a == 0xA0 || 0xFC < a then bad 1
+  else if within 0x40 c 0x7E || within 0x80 c 0xFC then
+    let row = wrapping-sub-i64 a (if a < 0xA0 then 0x81 else 0xC1) in
+    if within 47 row 56 then good 2 (wrapping-add-i64 0xE000 (wrapping-add-i64 (wrapping-mul-i64 (wrapping-sub-i64 row 47) 188) (column c)))
+    else pair a c (entry jis/points 188 row (column c))
+  else miss c
+
+gb-step: Bytes -> I64 -> I64 -> I64 -> I64 -> I64
+gb-step b n i a c =
+  if a == 0x80 then good 1 0x20AC
+  else if a == 0xFF then bad 1
+  else if within 0x30 c 0x39 then gb-four b n i a c
+  else if within 0x40 c 0x7E || within 0x80 c 0xFE then
+    pair a c (entry gb/points 190 (wrapping-sub-i64 a 0x81) (column c))
+  else miss c
+
+-- | Four bytes: a digit is the second and the fourth. Cut short by the end, what there is is one error;
+-- broken by another byte, the first alone is.
+gb-four: Bytes -> I64 -> I64 -> I64 -> I64 -> I64
+gb-four b n i a c =
+  let d = byte-at b (wrapping-add-i64 i 2) in
+  let e = byte-at b (wrapping-add-i64 i 3) in
+  if d < 0 then bad 2
+  else if not (within 0x81 d 0xFE) then bad 1
+  else if e < 0 then bad 3
+  else if not (within 0x30 e 0x39) then bad 1
+  else
+    let p = range-point (four-number a c d e) in
+    if p == 0 then bad 4 else good 4 p
+
+four-number: I64 -> I64 -> I64 -> I64 -> I64
+four-number a c d e =
+  wrapping-add-i64 (wrapping-mul-i64 (wrapping-sub-i64 a 0x81) 12600)
+    (wrapping-add-i64 (wrapping-mul-i64 (wrapping-sub-i64 c 0x30) 1260)
+      (wrapping-add-i64 (wrapping-mul-i64 (wrapping-sub-i64 d 0x81) 10) (wrapping-sub-i64 e 0x30)))
+
+-- | The character of a pointer among the four-byte ones, 0 for none.
+range-point: I64 -> I64
+range-point p =
+  if 1237575 < p || (39419 < p && p < 189000) then 0
+  else if p == 7457 then 0xE7C7
+  else
+    let k = last-from gb/range-pointers p 0 207 in
+    wrapping-add-i64 (three gb/range-points k) (wrapping-sub-i64 p (three gb/range-pointers k))
+
+-- | Where the last number of an ascending table of 3-byte ones that is at most v starts, among entries lo up
+-- to hi; entry lo is at most v.
+#[decreases(hi - lo)]
+last-from: String -> I64 -> I64 -> I64 -> I64
+last-from t v lo hi =
+  let mid = wrapping-shr-i64 (wrapping-add-i64 lo hi) 1 in
+  if lo < mid && mid < hi then
+    if three t (wrapping-mul-i64 mid 3) <= v then last-from t v mid hi else last-from t v lo mid
+  else wrapping-mul-i64 lo 3
+
+-- Encoding -------------------------------------------------------------------------------------
+
+-- | The bytes that mean c, which is not ASCII, as one number with the first byte highest; -1 when none do.
+code: East -> I64 -> I64
+code e c = case e of
+  Big5 -> listed big5/codes big5/starts c
+  EucKr -> listed euc-kr/codes euc-kr/starts c
+  EucJp ->
+    if c == 0xA5 then 0x5C
+    else if c == 0x203E then 0x7E
+    else if within 0xFF61 c 0xFF9F then wrapping-sub-i64 c 0x70C0
+    else jis-code c
+  ShiftJis ->
+    if c == 0x80 then 0x80
+    else if c == 0xA5 then 0x5C
+    else if c == 0x203E then 0x7E
+    else if within 0xFF61 c 0xFF9F then wrapping-sub-i64 c 0xFEC0
+    else listed jis/shift-codes jis/shift-starts (if c == 0x2212 then 0xFF0D else c)
+  Gbk -> if c == 0x20AC then 0x80 else listed gb/codes gb/starts c
+  Gb18030 ->
+    if c == 0xE5E5 then -1
+    else
+      let two = listed gb/codes gb/starts c in
+      if 0 <= two then two else four-bytes (range-pointer c)
+
+-- | How many bytes a number of `code` writes: 1, 2 or 4.
+#[inline(always)]
+written: I64 -> I64
+written v = if v < 0x100 then 1 else if v < 0x10000 then 2 else 4
+
+-- | The two bytes of c in EUC-JP by index jis0208, -1 when it has none.
+jis-code: I64 -> I64
+jis-code c = listed jis/codes jis/starts (if c == 0x2212 then 0xFF0D else c)
+
+-- | The bytes of c in a pair of tables, -1 when it has none. Past the last block `starts` reads 0, so
+-- the range is empty.
+listed: String -> String -> I64 -> I64
+listed codes starts c =
+  let k = wrapping-mul-i64 (wrapping-shr-i64 c 6) 3 in
+  search codes (bit-and-i64 c 63) (three starts k) (three starts (wrapping-add-i64 k 3))
+
+-- | The bytes beside the low bits v, among entries lo up to hi.
+#[decreases(hi - lo)]
+search: String -> I64 -> I64 -> I64 -> I64
+search codes v lo hi =
+  if lo < hi then
+    let mid = wrapping-shr-i64 (wrapping-add-i64 lo hi) 1 in
+    let at = wrapping-shl-i64 mid 2 in
+    let p = byte codes at in
+    if p == v then three codes (wrapping-add-i64 at 1)
+    else if lo <= mid && mid < hi then
+      if v < p then search codes v lo mid else search codes v (wrapping-add-i64 mid 1) hi
+    else -1
+  else -1
+
+-- | The pointer of c among the four-byte ones; every character without two bytes has one.
+range-pointer: I64 -> I64
+range-pointer c =
+  if c == 0xE7C7 then 7457
+  else
+    let k = last-from gb/range-points c 0 207 in
+    wrapping-add-i64 (three gb/range-pointers k) (wrapping-sub-i64 c (three gb/range-points k))
+
+-- | v / 10 and v / 126, for v from 0 to 1237575 and to 123757.
+#[inline(always)]
+tenth: I64 -> I64
+tenth v = wrapping-shr-i64 (wrapping-mul-i64 v 429496730) 32
+
+#[inline(always)]
+part-126: I64 -> I64
+part-126 v = wrapping-shr-i64 (wrapping-mul-i64 v 34087043) 32
+
+-- | The four bytes of a pointer, as one number.
+four-bytes: I64 -> I64
+four-bytes p =
+  let x = tenth p in
+  let y = part-126 x in
+  let z = tenth y in
+  let digit4 = wrapping-sub-i64 p (wrapping-mul-i64 x 10) in
+  let byte3 = wrapping-sub-i64 x (wrapping-mul-i64 y 126) in
+  let digit2 = wrapping-sub-i64 y (wrapping-mul-i64 z 10) in
+  bit-or-i64 (wrapping-shl-i64 (wrapping-add-i64 z 0x81) 24)
+    (bit-or-i64 (wrapping-shl-i64 (wrapping-add-i64 digit2 0x30) 16)
+      (bit-or-i64 (wrapping-shl-i64 (wrapping-add-i64 byte3 0x81) 8) (wrapping-add-i64 digit4 0x30)))

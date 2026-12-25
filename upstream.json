@@ -46,6 +46,23 @@
      "index-windows-1258.txt",
      "index-windows-874.txt",
      "index-x-mac-cyrillic.txt"
+    ],
+    "encoding/gb18030-data.cinch": [
+     "index-gb18030.txt",
+     "index-gb18030-ranges.txt"
+    ],
+    "encoding/big5-data.cinch": [
+     "index-big5.txt"
+    ],
+    "encoding/euc-kr-data.cinch": [
+     "index-euc-kr.txt"
+    ],
+    "encoding/jis0208-data.cinch": [
+     "index-jis0208.txt",
+     "index-iso-2022-jp-katakana.txt"
+    ],
+    "encoding/jis0212-data.cinch": [
+     "index-jis0212.txt"
     ]
    }
   },

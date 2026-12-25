@@ -9,7 +9,7 @@ import data/result (Result)
 import data/string (String)
 import data/string as string
 import encoding/codec (
-  Malformed, NotInEncoding, NotSupported, NotText, PastLimit, Refusal, decode, decode-strict, encode, encode-strict)
+  Malformed, NotInEncoding, NotText, PastLimit, Refusal, decode, decode-strict, encode, encode-strict)
 import encoding/label (Encoding, for-label, name)
 import encoding/utf8 (valid-from)
 
@@ -30,7 +30,6 @@ refusal e = case e of
   PastLimit -> "past the limit"
   NotInEncoding i -> string/concat "not in the encoding at " (string/from-i64 i)
   NotText i -> string/concat "not text at " (string/from-i64 i)
-  NotSupported -> "not supported"
 
 with-label: String -> (Encoding -> String) -> String
 with-label label f =
@@ -98,7 +97,21 @@ checks =
     Check "UTF-16 is written as UTF-8" (sent "utf-16le" "\u{20AC}" == "\u{20AC}"),
     Check "text that is not UTF-8" (with-label "koi8-r" (\e -> shown (encode e [0x41, 0xFF] -1)) == "not text at 1"),
     Check "at the limit and past it" (with-label "latin1" (\e -> shown (decode e [0xE9] 2)) == "\u{E9}" && with-label "latin1" (\e -> shown (decode e [0xE9] 1)) == "past the limit"),
-    Check "not read yet" (reads "gbk" [0x41] "not supported") ]
+    Check "gb18030 in one, two and four bytes" (reads "gb18030" [0x41, 0x80, 0xB0, 0xA1, 0x81, 0x30, 0x81, 0x30, 0x90, 0x30, 0x81, 0x30] "A\u{20AC}\u{554A}\u{80}\u{10000}"),
+    Check "four bytes broken by the last" (reads "gbk" [0x81, 0x30, 0x81, 0x41] "\u{FFFD}0\u{4E04}"),
+    Check "four bytes cut short are one error" (reads "gb18030" [0x81, 0x30, 0x81] "\u{FFFD}"),
+    Check "GBK writes no four bytes" (sent "gbk" "\u{80}" == "&#128;" && round "gb18030" "\u{80}\u{1F600}\u{10FFFF}" == "\u{80}\u{1F600}\u{10FFFF}"),
+    Check "the private character gb18030 cannot write" (round "gb18030" "a\u{E5E5}" == "not in the encoding at 1"),
+    Check "Big5's pairs of letter and accent" (reads "big5" [0x88, 0x62, 0x88, 0xA5, 0xA4, 0x40] "\u{CA}\u{304}\u{EA}\u{30C}\u{4E00}"),
+    Check "an ASCII byte after a lead is read again" (reads "big5" [0x81, 0x41] "\u{FFFD}A" && reads "euc-kr" [0x81, 0x20] "\u{FFFD} "),
+    Check "EUC-JP in two and three bytes" (reads "euc-jp" [0xA4, 0xA2, 0x8E, 0xB1, 0x8F, 0xB0, 0xA1] "\u{3042}\u{FF71}\u{4E02}"),
+    Check "Shift_JIS" (reads "sjis" [0x82, 0xA0, 0xB1, 0xF0, 0x40, 0x80, 0xA0] "\u{3042}\u{FF71}\u{E000}\u{80}\u{FFFD}"),
+    Check "EUC-KR" (reads "euc-kr" [0xB0, 0xA1, 0x81, 0x41] "\u{AC00}\u{AC02}"),
+    Check "ISO-2022-JP" (reads "iso-2022-jp" [0x1B, 0x24, 0x42, 0x24, 0x22, 0x1B, 0x28, 0x4A, 0x5C, 0x1B, 0x28, 0x49, 0x31, 0x1B, 0x28, 0x42, 0x5C] "\u{3042}\u{A5}\u{FF71}\\"),
+    Check "two escapes together" (reads "iso-2022-jp" [0x1B, 0x28, 0x4A, 0x1B, 0x28, 0x42, 0x41] "\u{FFFD}A"),
+    Check "an escape that chooses nothing" (reads "iso-2022-jp" [0x1B, 0x28, 0x41] "\u{FFFD}(A"),
+    Check "ISO-2022-JP written" (sent "iso-2022-jp" "\u{3042}a\u{1B}" == "\u{1B}$B$\"\u{1B}(Ba&#65533;"),
+    Check "East Asian text and back" (round "shift_jis" "\u{3042}\u{FF71}z" == "\u{3042}\u{FF71}z" && round "iso-2022-jp" "\u{A5}\u{6F22}\\" == "\u{A5}\u{6F22}\\") ]
 
 say: String -> [IO] Unit
 say s = ioWrite (string/to-bytes (string/concat s "\n"))

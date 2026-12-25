@@ -10,17 +10,27 @@
 --
 -- What links them to whole texts is not proved but tested (conformance): that the loops take these steps in
 -- order, that a reader or writer picks the function for the length it has, and that a byte stored is the
--- byte loaded. Run, it goes through the single-byte tables, which no lemma can read, and exits 0
--- when each byte that has a character is the byte that character is written as, and as many bytes have none
--- as in the standard's index files.
+-- byte loaded.
+--
+-- No lemma can read a table, so what depends on one is computed when the check is run. It goes through
+-- the single-byte tables: each byte that has a character must be the byte that character is written as.
+-- And it writes every character there is in each East Asian encoding, one at a time, through encoding/codec, and
+-- reads back what was written. What must come back is the character, but for those the standard writes
+-- as another's bytes. How many are written, and how many come back as another, must be the numbers the
+-- standard's own steps give (conformance/judge.py).
+--
+-- Exit status: 0 all held; 1 the single-byte tables did not; 29 to 35 the encoding of that number did not.
 
 import data/core
 import data/machine (
   bit-and-i64, eq-i64, le-i64, lt-i64, u8-to-i64, wrapping-add-i64, wrapping-i64-to-u8, wrapping-shr-i64, wrapping-sub-i64)
-import encoding/decode (
-  Single, bad, character, good, malformed, point, taken, unit-of, unit-step, user-byte, user-character)
+import encoding/buffer (room)
+import encoding/codec (decode-strict, encode-strict)
+import encoding/decode (Single, point, unit-of, unit-step, user-byte, user-character)
 import encoding/encode (byte-of)
-import encoding/utf8 (join2, join3, join4, lead2, lead3, lead4, sequence-of, six)
+import encoding/label (Encoding, encoding-of)
+import encoding/step (accent, bad, character, good, malformed, taken, with-accent)
+import encoding/utf8 (join2, join3, join4, lead2, lead3, lead4, put-scalar, scalar-width, sequence-of, six)
 
 -- | v stored as a byte and loaded again.
 stored: I64 -> I64
@@ -140,6 +150,24 @@ error-character w = by bv_decide
 proof error-malformed: (w: I64) -> malformed (bad w) == 0x200000
 error-malformed w = by bv_decide
 
+proof accent-back: (w: I64) -> (c: I64) -> (k: I64) -> (lo: le-i64 0 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> (k-lo: le-i64 0 k == True) -> (k-hi: le-i64 k 3 == True) -> accent (with-accent (good w c) k) == k
+accent-back w c k lo hi k-lo k-hi = by bv_decide
+
+proof accent-none: (w: I64) -> (c: I64) -> (lo: le-i64 0 c == True) -> (hi: le-i64 c 0x10FFFF == True) -> accent (good w c) == 0
+accent-none w c lo hi = by bv_decide
+
+proof accent-no-error: (w: I64) -> accent (bad w) == 0
+accent-no-error w = by bv_decide
+
+proof accent-character: (s: I64) -> (k: I64) -> (k-lo: le-i64 0 k == True) -> (k-hi: le-i64 k 3 == True) -> character (with-accent s k) == character s
+accent-character s k k-lo k-hi = by bv_decide
+
+proof accent-well-formed: (s: I64) -> (k: I64) -> (k-lo: le-i64 0 k == True) -> (k-hi: le-i64 k 3 == True) -> malformed (with-accent s k) == malformed s
+accent-well-formed s k k-lo k-hi = by bv_decide
+
+proof accent-taken: (s: I64) -> (k: I64) -> (k-lo: le-i64 0 k == True) -> (k-hi: le-i64 k 3 == True) -> taken (with-accent s k) == taken s
+accent-taken s k k-lo k-hi = by bv_decide
+
 -- UTF-16 ---------------------------------------------------------------------------------------
 -- The library writes no UTF-16, as the standard has it, so `first-half` and `second-half` restate how
 -- Unicode writes a character past U+FFFF.
@@ -210,5 +238,41 @@ empty i count =
     empty (wrapping-add-i64 i 1) (if point 0 i == 0 then wrapping-add-i64 count 1 else count)
   else count
 
+-- The East Asian encodings -----------------------------------------------------------------------
+
+-- | Whether characters from c on, `written` and `changed` before them, bring the two counts to those
+-- wanted: how many e writes, and how many of those are read back as something else.
+#[decreases(0x110000 - c)]
+come-back: Encoding -> I64 -> I64 -> I64 -> I64 -> I64 -> Bool
+come-back e c written changed want-written want-changed =
+  if c < 0x110000 then
+    let next = (if c == 0xD7FF then 0xE000 else wrapping-add-i64 c 1) in
+    let text = one-character c in
+    let k = (case encode-strict e text (-1) of
+               Err _ -> 0
+               Ok b -> case decode-strict e b (-1) of
+                 Err _ -> 2
+                 Ok again -> if again == text then 1 else 2) in
+    if c < next then
+      come-back e next (if k == 0 then written else wrapping-add-i64 written 1)
+        (if k == 2 then wrapping-add-i64 changed 1 else changed) want-written want-changed
+    else False
+  else written == want-written && changed == want-changed
+
+one-character: I64 -> Bytes
+one-character c =
+  let out = room (scalar-width c) in
+  let _ = put-scalar out 0 c in
+  out
+
 main: [IO] Int
-main = if tables 0 0 == 0 && empty 0 0 == 114 then 0 else 1
+main =
+  if not (tables 0 0 == 0 && empty 0 0 == 114) then 1
+  else if not (come-back (encoding-of 29) 0 0 0 24085 18) then 29
+  else if not (come-back (encoding-of 30) 0 0 0 1112063 18) then 30
+  else if not (come-back (encoding-of 31) 0 0 0 14781 0) then 31
+  else if not (come-back (encoding-of 32) 0 0 0 7520 3) then 32
+  else if not (come-back (encoding-of 33) 0 0 0 7517 64) then 33
+  else if not (come-back (encoding-of 34) 0 0 0 7521 3) then 34
+  else if not (come-back (encoding-of 35) 0 0 0 17176 0) then 35
+  else 0

@@ -1,0 +1,39 @@
+-- | A step of a decoder as one number: the character in the low 21 bits, bit 21 set when the bytes are
+-- malformed (the character is U+FFFD then), and the bytes it takes from bit 24. Big5 has four pairs of
+-- bytes that mean a letter and an accent after it: bits 22 and 23 say which accent, 0 for none.
+-- proofs/check/characters.cinch proves that the parts come back, so the functions are in the form its
+-- tactic reads.
+
+import data/machine (bit-and-i64, bit-or-i64, wrapping-shl-i64, wrapping-shr-i64)
+
+export good, bad, taken, character, malformed, with-accent, accent
+
+#[inline(always)]
+good: I64 -> I64 -> I64
+good width c = bit-or-i64 (wrapping-shl-i64 width 24) c
+
+#[inline(always)]
+bad: I64 -> I64
+bad width = bit-or-i64 (wrapping-shl-i64 width 24) 0x20FFFD
+
+#[inline(always)]
+taken: I64 -> I64
+taken s = wrapping-shr-i64 s 24
+
+#[inline(always)]
+character: I64 -> I64
+character s = bit-and-i64 s 0x1FFFFF
+
+-- | 0 when the bytes were well formed.
+#[inline(always)]
+malformed: I64 -> I64
+malformed s = bit-and-i64 s 0x200000
+
+-- | The step s with an accent after its character, 1 for U+0304 and 2 for U+030C; and a step's accent.
+#[inline(always)]
+with-accent: I64 -> I64 -> I64
+with-accent s k = bit-or-i64 s (wrapping-shl-i64 k 22)
+
+#[inline(always)]
+accent: I64 -> I64
+accent s = bit-and-i64 (wrapping-shr-i64 s 22) 3

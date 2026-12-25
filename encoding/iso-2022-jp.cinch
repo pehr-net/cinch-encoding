@@ -1,0 +1,170 @@
+-- | ISO-2022-JP, the one encoding whose bytes depend on what came before: escape sequences choose what the
+-- bytes after them mean. Each direction finds the size in one pass and writes in another.
+
+import data/machine (
+  bit-and-i64, bit-or-i64, wrapping-add-i64, wrapping-mul-i64, wrapping-shl-i64, wrapping-shr-i64, wrapping-sub-i64)
+import encoding/buffer (byte-at, put)
+import encoding/east (jis-code, jis-point)
+import encoding/jis0208-data (katakana)
+import encoding/reference (put-reference, reference-size)
+import encoding/step (bad, character, good, malformed)
+import encoding/utf8 (put-scalar, scalar-at, scalar-width)
+import unicode/lookup (three)
+
+export start, decoded-size, decode, encoded-size, encode
+
+-- Decoding -------------------------------------------------------------------------------------
+-- A state is a mode, 0 ASCII, 1 Roman, 2 katakana and 3 two bytes, and 4 more when an escape sequence
+-- was the last thing read: a second one right after it is an error.
+
+start: I64
+start = 0
+
+-- | A step of encoding/step with the state after it from bit 32, and bit 40 set when it has no
+-- character. It takes at most 3 bytes.
+#[inline(always)]
+into: I64 -> I64 -> I64
+into state s = bit-or-i64 s (wrapping-shl-i64 state 32)
+
+#[inline(always)]
+size-of: I64 -> I64
+size-of s = bit-and-i64 (wrapping-shr-i64 s 24) 0xFF
+
+#[inline(always)]
+state-of: I64 -> I64
+state-of s = bit-and-i64 (wrapping-shr-i64 s 32) 0xFF
+
+#[inline(always)]
+silent: I64 -> Bool
+silent s = 0x10000000000 <= s
+
+step: Bytes -> I64 -> I64 -> I64
+step b i state =
+  let a = byte-at b i in
+  let mode = bit-and-i64 state 3 in
+  let c = byte-at b (wrapping-add-i64 i 1) in
+  if a == 0x1B then
+    let next = chosen c (byte-at b (wrapping-add-i64 i 2)) in
+    if next < 0 then into mode (bad 1)
+    else
+      let after = wrapping-add-i64 next 4 in
+      if state < 4 then bit-or-i64 (into after (good 3 0)) 0x10000000000 else into after (bad 3)
+  else into mode (plain mode a c)
+
+-- | The mode the two bytes after an escape choose, -1 for none.
+chosen: I64 -> I64 -> I64
+chosen c d =
+  if c == 0x28 then (if d == 0x42 then 0 else if d == 0x4A then 1 else if d == 0x49 then 2 else -1)
+  else if c == 0x24 then (if d == 0x40 || d == 0x42 then 3 else -1)
+  else -1
+
+-- | The step at a byte a that is no escape, with c after it, in a mode.
+plain: I64 -> I64 -> I64 -> I64
+plain mode a c =
+  if mode == 3 then
+    if not (0x21 <= a && a <= 0x7E) then bad 1
+    else if 0x21 <= c && c <= 0x7E then
+      let p = jis-point (wrapping-add-i64 a 0x80) (wrapping-add-i64 c 0x80) in
+      if p == 0 then bad 2 else good 2 p
+    else if c < 0 || c == 0x1B then bad 1
+    else bad 2
+  else if mode == 2 then
+    if 0x21 <= a && a <= 0x5F then good 1 (wrapping-add-i64 a 0xFF40) else bad 1
+  else if a == 0x0E || a == 0x0F || 0x7F < a then bad 1
+  else if mode == 1 && a == 0x5C then good 1 0xA5
+  else if mode == 1 && a == 0x7E then good 1 0x203E
+  else good 1 a
+
+-- | The size of b[i .. n) decoded, added to size. When `strict`, malformed bytes at i make it -1 - i.
+#[decreases(n - i)]
+decoded-size: Bool -> Bytes -> I64 -> I64 -> I64 -> I64 -> I64
+decoded-size strict b n i state size =
+  if i < n then
+    let s = step b i state in
+    if strict && malformed s /= 0 then wrapping-sub-i64 (-1) i
+    else
+      let next = wrapping-add-i64 i (size-of s) in
+      let more = (if silent s then size else wrapping-add-i64 size (scalar-width (character s))) in
+      if i < next && next <= n then decoded-size strict b n next (state-of s) more else more
+  else size
+
+-- | b[i .. n) decoded to out from o.
+#[decreases(n - i)]
+decode: Bytes -> I64 -> I64 -> I64 -> Bytes -> I64 -> Unit
+decode b n i state out o =
+  if i < n then
+    let s = step b i state in
+    let c = character s in
+    let _ = (if silent s then () else put-scalar out o c) in
+    let next = wrapping-add-i64 i (size-of s) in
+    let at = (if silent s then o else wrapping-add-i64 o (scalar-width c)) in
+    if i < next && next <= n then decode b n next (state-of s) out at else ()
+  else ()
+
+-- Encoding -------------------------------------------------------------------------------------
+
+-- | What c is written as in a mode: the mode it needs from bit 32, and its bytes, or bit 40 when it has
+-- none. An escape or a shift character is refused, since it would change what follows.
+form: I64 -> I64 -> I64
+form mode c =
+  let still = (if mode == 3 then 0 else mode) in
+  if c == 0x0E || c == 0x0F || c == 0x1B then into still 0x10000000000
+  else if c < 0x80 then into (if mode == 1 && not (c == 0x5C) && not (c == 0x7E) then 1 else 0) c
+  else if c == 0xA5 then into 1 0x5C
+  else if c == 0x203E then into 1 0x7E
+  else
+    let full = (if 0xFF61 <= c && c <= 0xFF9F then three katakana (wrapping-mul-i64 (wrapping-sub-i64 c 0xFF61) 3) else c) in
+    let v = jis-code full in
+    if v < 0 then into still 0x10000000000 else into 3 (bit-and-i64 v 0x7F7F)
+
+-- | The character an error's reference names: U+FFFD for one that is refused as a danger.
+#[inline(always)]
+named: I64 -> I64
+named c = if c < 0x80 then 0xFFFD else c
+
+-- | The bytes of a form f of c after a mode, its escape sequence with them.
+form-size: I64 -> I64 -> I64 -> I64
+form-size mode c f =
+  let escape = (if state-of f == mode then 0 else 3) in
+  wrapping-add-i64 escape (if silent f then reference-size (named c) else if state-of f == 3 then 2 else 1)
+
+-- | The size of text b[i .. n) encoded, added to size, with the return to ASCII at the end. When `strict`, a
+-- character at i that cannot be written makes it -1 - i.
+#[decreases(n - i)]
+encoded-size: Bool -> Bytes -> I64 -> I64 -> I64 -> I64 -> I64
+encoded-size strict b n i mode size =
+  if i < n then
+    let c = scalar-at b i in
+    let f = form mode c in
+    if strict && silent f then wrapping-sub-i64 (-1) i
+    else
+      let next = wrapping-add-i64 i (scalar-width c) in
+      let more = wrapping-add-i64 size (form-size mode c f) in
+      if i < next && next <= n then encoded-size strict b n next (state-of f) more else more
+  else if mode == 0 then size else wrapping-add-i64 size 3
+
+-- | Text b[i .. n) encoded to out from o.
+#[decreases(n - i)]
+encode: Bytes -> I64 -> I64 -> I64 -> Bytes -> I64 -> Unit
+encode b n i mode out o =
+  if i < n then
+    let c = scalar-at b i in
+    let f = form mode c in
+    let after = state-of f in
+    let at = (if after == mode then o else wrapping-add-i64 o 3) in
+    let _ = (if after == mode then () else put-escape out o after) in
+    let _ = (if silent f then put-reference out at (named c)
+             else if after == 3 then
+               let _ = put out at (wrapping-shr-i64 (bit-and-i64 f 0xFFFF) 8) in
+               put out (wrapping-add-i64 at 1) f
+             else put out at f) in
+    let next = wrapping-add-i64 i (scalar-width c) in
+    if i < next && next <= n then encode b n next after out (wrapping-add-i64 o (form-size mode c f)) else ()
+  else if mode == 0 then () else put-escape out o 0
+
+-- | The escape sequence that chooses a mode.
+put-escape: Bytes -> I64 -> I64 -> Unit
+put-escape out o mode =
+  let _ = put out o 0x1B in
+  let _ = put out (wrapping-add-i64 o 1) (if mode == 3 then 0x24 else 0x28) in
+  put out (wrapping-add-i64 o 2) (if mode == 1 then 0x4A else 0x42)

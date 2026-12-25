@@ -11,8 +11,7 @@
 -- - `utf8-valid-up-to`: how many bytes from the start are well-formed UTF-8.
 --
 -- The codes, negated: 1 a label the standard does not have, 2 malformed bytes, 3 an answer past
--- `max-out`, 4 a character the encoding lacks, 5 text to encode that is not UTF-8, 6 an encoding this
--- library does not read or write yet.
+-- `max-out`, 4 a character the encoding lacks, 5 text to encode that is not UTF-8.
 
 import data/bytes (len-i64)
 import data/core (Err, None, Ok, Some)
@@ -20,7 +19,7 @@ import data/machine (wrapping-sub-i64)
 import data/result (Result)
 import data/string (to-bytes)
 import encoding/codec (
-  Malformed, NotInEncoding, NotSupported, NotText, PastLimit, Refusal, decode as read-text,
+  Malformed, NotInEncoding, NotText, PastLimit, Refusal, decode as read-text,
   decode-strict as read-strict, encode as write-text, encode-strict as write-strict)
 import encoding/label (Encoding, for-label, name)
 import encoding/utf8 (valid-from)
@@ -32,7 +31,6 @@ code r = case r of
   PastLimit -> 3
   NotInEncoding _ -> 4
   NotText _ -> 5
-  NotSupported -> 6
 
 answer: Bytes -> Bytes -> I64 -> (Encoding -> Bytes -> I64 -> Result Refusal Bytes) -> RawPtr U8 -> I64 -> [IO] I64
 answer label b max-out f out cap = case for-label label (len-i64 label) of

@@ -8,10 +8,12 @@ whole program's less the same program's with `read`, for the text's bytes as the
 time: it does not see that one instruction may handle 16 bytes, or wait for memory. Both programs must give an
 answer of one size, or the line says so.
 """
+import os
 import random
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SIZE = 1_000_000
@@ -85,23 +87,29 @@ def main():
     if sys.argv[1] == '--profile':
         return profile(sys.argv[2], Path(sys.argv[3]), sys.argv[4:])
     ours, crate, work = sys.argv[1], sys.argv[2], Path(sys.argv[3])
-    work.mkdir(parents=True, exist_ok=True)
     made = texts()
+    cases = [(what, op, *case) for op, what in (('valid', 'check'), ('decode', 'decode'), ('encode', 'encode'))
+             for case in CASES
+             if (label := case[0]) and not (op != 'decode' and label == 'UTF-16LE' or op == 'encode' and label == 'UTF-8'
+                                            or op == 'valid' and label != 'UTF-8')]
+
+    def row(n, what, op, label, codec, text):
+        at = work / str(n)
+        at.mkdir(parents=True, exist_ok=True)
+        data = made[text].encode('utf-8' if op == 'encode' else codec)
+        path = at / 'text'
+        path.write_bytes(data)
+        each, answers = [], []
+        for program in (ours, crate):
+            took, answer = count(at, program, op, label, str(path))
+            each.append((took - count(at, program, 'read', label, str(path))[0]) / len(data))
+            answers.append(answer)
+        differ = '' if answers[0] == answers[1] else f' ANSWERS DIFFER {answers}'
+        return f'| {what} {label} | {text} | {each[0]:.2f} | {each[1]:.2f} |{differ}'
     print('| | Text | Ours | encoding_rs |\n| --- | --- | --- | --- |')
-    for op, what in (('valid', 'check'), ('decode', 'decode'), ('encode', 'encode')):
-        for label, codec, text in CASES:
-            if op != 'decode' and label == 'UTF-16LE' or op == 'encode' and label == 'UTF-8' or op == 'valid' and label != 'UTF-8':
-                continue
-            data = made[text].encode('utf-8' if op == 'encode' else codec)
-            path = work / 'text'
-            path.write_bytes(data)
-            row, answers = [], []
-            for program in (ours, crate):
-                n, answer = count(work, program, op, label, str(path))
-                row.append((n - count(work, program, 'read', label, str(path))[0]) / len(data))
-                answers.append(answer)
-            differ = '' if answers[0] == answers[1] else f' ANSWERS DIFFER {answers}'
-            print(f'| {what} {label} | {text} | {row[0]:.2f} | {row[1]:.2f} |{differ}', flush=True)
+    with ThreadPoolExecutor(min(4, len(os.sched_getaffinity(0)))) as pool:
+        for line in pool.map(row, range(len(cases)), *zip(*cases)):
+            print(line, flush=True)
 
 
 if __name__ == '__main__':

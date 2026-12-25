@@ -299,8 +299,8 @@
     "relied_on_by": [
      "parser/no-fault"
     ],
-    "tested": "nothing",
-    "note": "no long input has been run yet"
+    "tested": "the check's loop over all 1,112,064 characters, and the 184,576 questions of a conformance run, each in one loop",
+    "note": "no single long text has been run yet"
    },
    "platform": {
     "assumed": "64-bit Linux",

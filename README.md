@@ -3,17 +3,18 @@
 The character encodings of the web, by the WHATWG [Encoding Standard](https://encoding.spec.whatwg.org/), in
 [Cinch](https://github.com/iand675/cinch): the job the Rust crate
 [encoding_rs](https://github.com/hsivonen/encoding_rs) does for Firefox. **Status: in development.
-Written, not yet compiled.**
+The library compiles and passes its tests and conformance run. Its speed has not been measured, and the Rust and Python
+packages have not been built.**
 
 ## What works
 
 | Part | State |
 | --- | --- |
-| Finding an encoding by any of its 228 labels | written |
-| UTF-8: well-formedness, and decoding with U+FFFD or refusal | written |
-| UTF-16LE, UTF-16BE, byte order marks | written |
-| The 28 single-byte encodings, x-user-defined and replacement, both ways | written |
-| gb18030, GBK, Big5, EUC-KR, EUC-JP, Shift_JIS, ISO-2022-JP, both ways | written |
+| Finding an encoding by any of its 228 labels | works |
+| UTF-8: well-formedness, and decoding with U+FFFD or refusal | works |
+| UTF-16LE, UTF-16BE, byte order marks | works |
+| The 28 single-byte encodings, x-user-defined and replacement, both ways | works |
+| gb18030, GBK, Big5, EUC-KR, EUC-JP, Shift_JIS, ISO-2022-JP, both ways | works |
 | Decoding a stream in pieces; encoding_rs's `mem` functions | not planned at first |
 
 The library is `encoding/codec`: `decode`, `decode-strict`, `encode` and `encode-strict`, from bytes to
@@ -22,8 +23,8 @@ bytes, with UTF-8 as the text. Rust and Python call it through `cinch-encoding.c
 
 ## What is proved, and what is tested
 
-**Nothing has been checked by Cinch yet.** These are the claims stated in port.json, each with
-programs that break it and must be refused:
+Checked by Cinch at `dd48b4847` with none of our patches. port.json states each claim, with false
+versions of it that must be refused:
 
 - **Round trip**, for each character: what UTF-8 writes is read back as the same character, and so are the two
   halves of a UTF-16 character and every byte of x-user-defined.
@@ -47,7 +48,7 @@ back. The standard itself writes some characters as another's bytes, so these do
 The `conformance` step asks the library about 185,000 questions. Its judges:
 
 - the web platform tests' own cases, and the standard's steps run as a program. For the rules (errors, marks, U+FFFD)
-  these are a real check. For the single-byte tables they only show faithful copying, since their answers come
+  these are a real check. For the tables they only show faithful copying, since their answers come
   from the same index files;
 - Python's decoders, whose tables have another source. The standard decides where they differ, and the judge
   accepts exactly these differences:
@@ -66,7 +67,8 @@ The `conformance` step asks the library about 185,000 questions. Its judges:
   gb18030, where Python has the 2005 edition; 11 in Big5 and 7 in EUC-JP, where the two sources chose
   different characters for a symbol such as the wave dash. Characters Python lacks are not compared.
 
-A Python copy of the algorithm has passed all of them. That says nothing about the compiled library.
+The compiled library agrees with every judge ([the verdict](conformance/verdict.txt)). The questions are short, and no
+long text has been timed or run.
 
 ## Tables
 
